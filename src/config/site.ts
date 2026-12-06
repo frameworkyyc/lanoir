@@ -33,27 +33,20 @@ export const siteConfig = {
 export interface NavItem {
   label: string;
   href: string;
-  index?: string;
-  note?: string;
   /** Highlight in pink (used for the other side of the brand). */
   accent?: boolean;
-  children?: NavItem[];
+  /** This item opens the Collections menu, whose entries come live from Square's category tree. */
+  menu?: boolean;
 }
 
+/**
+ * Static top-level navigation. Merchandise categories are NOT listed here: the Collections menu is built
+ * at request time from Square (see lib/nav.ts), so adding, renaming or reordering a category in Square
+ * changes the site without a code change.
+ */
 export const primaryNav: NavItem[] = [
   { label: 'Shop All', href: '/shop' },
-  {
-    label: 'Collections',
-    href: '/collections',
-    children: [
-      { label: 'Pretty Poison', href: '/collections/pretty-poison', index: '01', note: 'Signature' },
-      { label: 'After Dark', href: '/collections/after-dark', index: '02', note: 'Dark. Seductive. Powerful.' },
-      { label: 'Mystic Minis', href: '/collections/mystic-minis', index: '03', note: 'Smaller treasures' },
-    ],
-  },
-  { label: 'Pride Exclusive', href: '/collections/pride-exclusive' },
-  { label: 'Statement Wear', href: '/statement-wear' },
-  { label: 'Accessories / Jewelry', href: '/accessories' },
+  { label: 'Collections', href: '/collections', menu: true },
   { label: 'About LaNoir', href: '/about' },
   { label: 'Spiritual Services', href: '/spiritual-services', accent: true },
 ];

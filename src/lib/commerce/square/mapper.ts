@@ -2,17 +2,17 @@
  * Maps Square catalogue objects into provider-neutral Products. Pure: no network, no globals.
  *
  * Handles: products without variations, size/colour item options, untracked inventory,
- * sold-out variations, products without images, category → collection matching
- * (case-insensitive), location presence, archived/deleted items.
+ * sold-out variations, products without images, Square categories (hierarchy + membership, ancestors
+ * included), location presence, archived/hidden/deleted items.
  */
-import type { Collection, Media, OptionGroup, Product, Variant } from '../types.ts';
-import { isTracked, resolveStock, type InventoryCounts } from './inventory.ts';
+import type { Media, ModifierGroup, OptionGroup, Product, Variant } from '../types.ts';
+import { isTracked, resolveStock, toMoney, type InventoryCounts } from './inventory.ts';
+import { mapCategories } from './categories.ts';
+import { isPresentAt } from './present.ts';
 import type { SquareCatalogObject } from './types.ts';
 
 export interface MapOptions {
   locationId: string;
-  /** Editorial collections; Square categories are matched to these by name, case-insensitively. */
-  collections: Pick<Collection, 'slug' | 'name'>[];
   /** Name of the Square category that flags homepage products. */
   featuredCategory: string;
   now?: () => number;
@@ -41,13 +41,7 @@ export function slugify(name: string): string {
   return s || 'item';
 }
 
-/** Square objects can be scoped to locations. */
-export function isPresentAt(obj: SquareCatalogObject, locationId: string): boolean {
-  if (obj.is_deleted) return false;
-  if (obj.absent_at_location_ids?.includes(locationId)) return false;
-  if (obj.present_at_all_locations === false) return !!obj.present_at_location_ids?.includes(locationId);
-  return true; // Square's default is present at all locations
-}
+export { isPresentAt };
 
 /** Plain text only: descriptions are rendered as text, never as HTML. */
 const toPlainText = (s: string | undefined) =>
@@ -74,14 +68,21 @@ export function mapCatalog(objects: SquareCatalogObject[], counts: InventoryCoun
   for (const o of objects) {
     index(o);
     for (const nested of o.item_option_data?.values ?? []) index(nested); // option values can be nested
+    for (const nested of o.modifier_list_data?.modifiers ?? []) index(nested); // modifiers are commonly nested in their list
   }
 
-  const categoryName = (id: string | undefined) => norm(byId.get(id ?? '')?.category_data?.name);
-  const collectionByName = new Map(opts.collections.map((c) => [norm(c.name), c.slug]));
+  // Square's own category tree. Membership comes from each item's `categories`; a product also belongs to
+  // every ancestor of its categories (so "After Dark" lists the products of "Poisoned Petals").
+  const categories = mapCategories(objects, { locationId, featuredCategory: opts.featuredCategory });
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
+  const featuredId = norm(opts.featuredCategory);
+  const rawCategoryName = (id: string | undefined) => norm(byId.get(id ?? '')?.category_data?.name);
 
   const items = objects
     .filter((o) => o.type === 'ITEM' && o.item_data && isPresentAt(o, locationId) && !o.item_data.is_archived)
     .filter((o) => !o.item_data!.product_type || o.item_data!.product_type === 'REGULAR')
+    // Items the owner hid from the online store in Square stay off the website too.
+    .filter((o) => !['HIDDEN', 'UNAVAILABLE'].includes(o.item_data!.ecom_visibility ?? ''))
     // Newest first (Square has no manual sort order); name breaks ties so output is deterministic.
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || (a.item_data!.name ?? '').localeCompare(b.item_data!.name ?? ''));
 
@@ -134,9 +135,81 @@ export function mapCatalog(objects: SquareCatalogObject[], counts: InventoryCoun
       .sort((a, b) => (a.rank < 0 ? 99 : a.rank) - (b.rank < 0 ? 99 : b.rank))
       .map(({ name: gName, values }) => ({ name: gName, values }));
 
+    const fallbackCurrency = variations
+      .flatMap((v) => [
+        v.item_variation_data!.location_overrides?.find((override) => override.location_id === locationId)?.price_money?.currency,
+        v.item_variation_data!.price_money?.currency,
+      ])
+      .find(Boolean) ?? 'USD';
+
+    // ---- modifier lists (colour/finish/add-ons configured as Square modifiers) -----------
+    const modifierGroups: ModifierGroup[] = [];
+    const modifierInfos = [...(data.modifier_list_info ?? [])]
+      .filter((info) => info.enabled !== false)
+      // A modifier list the owner hid from customers is for staff at the till: never show it online and never
+      // require it (a required list the customer cannot see would make the product impossible to buy).
+      .filter((info) => !(info.hidden_from_customer_override === 'YES' || (info.hidden_from_customer_override !== 'NO' && info.hidden_from_customer === true)))
+      .sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0));
+
+    for (const info of modifierInfos) {
+      const list = byId.get(info.modifier_list_id ?? '');
+      const listData = list?.modifier_list_data;
+      if (!list || list.type !== 'MODIFIER_LIST' || !listData || listData.modifier_type === 'TEXT') continue;
+
+      const overrides = new Map((info.modifier_overrides ?? []).map((o) => [o.modifier_id ?? '', o]));
+      const nested = listData.modifiers ?? [];
+      const modifierObjects = (nested.length ? nested : [...byId.values()].filter((o) => o.type === 'MODIFIER' && o.modifier_data?.modifier_list_id === list.id))
+        .filter((o) => o.type === 'MODIFIER' && !!o.modifier_data)
+        .sort((a, b) => (a.modifier_data!.ordinal ?? 0) - (b.modifier_data!.ordinal ?? 0));
+
+      const choices = modifierObjects.flatMap((modifier) => {
+        const md = modifier.modifier_data!;
+        const override = overrides.get(modifier.id);
+        const hidden = override?.hidden_online ?? md.hidden_online ?? false;
+        const location = md.location_overrides?.find((o) => o.location_id === locationId);
+        if (hidden || location?.sold_out) return [];
+        const choiceName = (md.name ?? '').trim();
+        if (!choiceName) return [];
+        const price = toMoney(override?.price_money) ?? toMoney(location?.price_money) ?? toMoney(md.price_money) ?? { amount: 0, currency: fallbackCurrency };
+
+        let image: Media | undefined;
+        if (md.image_id) {
+          const imageObject = byId.get(md.image_id);
+          const url = imageObject?.type === 'IMAGE' && !imageObject.is_deleted ? imageObject.image_data?.url?.trim() : undefined;
+          if (url && /^https:\/\//i.test(url)) image = { src: url, alt: imageObject?.image_data?.caption?.trim() || `${name} — ${choiceName}` };
+        }
+        return [{
+          id: modifier.id,
+          name: choiceName,
+          price,
+          ...(image ? { image } : {}),
+          ...((override?.on_by_default ?? md.on_by_default) ? { selectedByDefault: true } : {}),
+        }];
+      });
+      if (choices.length === 0) continue;
+
+      const listImages: Media[] = [];
+      for (const imageId of listData.image_ids ?? []) {
+        const imageObject = byId.get(imageId);
+        const url = imageObject?.type === 'IMAGE' && !imageObject.is_deleted ? imageObject.image_data?.url?.trim() : undefined;
+        if (url && /^https:\/\//i.test(url)) listImages.push({ src: url, alt: imageObject?.image_data?.caption?.trim() || `${name} — ${listData.name || 'options'}` });
+      }
+
+      const listMin = listData.min_selected_modifiers ?? (listData.selection_type === 'SINGLE' ? 1 : 0);
+      const listMax = listData.max_selected_modifiers ?? (listData.selection_type === 'SINGLE' ? 1 : 0);
+      const minSelected = info.min_selected_modifiers === undefined || info.min_selected_modifiers === -1 ? listMin : Math.max(0, info.min_selected_modifiers);
+      const maxSelected = info.max_selected_modifiers === undefined || info.max_selected_modifiers === -1 ? listMax : Math.max(0, info.max_selected_modifiers);
+      modifierGroups.push({
+        id: list.id,
+        name: (listData.name ?? '').trim() || 'Options',
+        minSelected,
+        maxSelected,
+        choices,
+        images: listImages,
+      });
+    }
+
     // ---- variants -----------------------------------------------------------------------
-    const fallbackCurrency =
-      variations.map((v) => v.item_variation_data!.price_money?.currency).find(Boolean) ?? 'USD';
     const variants: Variant[] = [];
     for (const v of variations) {
       const stock = resolveStock(v, locationId, counts, opts.now);
@@ -185,18 +258,25 @@ export function mapCatalog(objects: SquareCatalogObject[], counts: InventoryCoun
       alt: r.caption || (resolved.length > 1 ? `${name} — photo ${i + 1} of ${resolved.length}` : name),
     }));
 
-    // ---- categories → collections / featured ------------------------------------------------
-    const catIds = [...(data.categories ?? []).map((c) => c.id), data.category_id];
-    const catNames = new Set(catIds.map(categoryName).filter(Boolean));
-    let collectionSlugs = [...catNames].map((n) => collectionByName.get(n)).filter((s): s is string => !!s);
-    // Square categories always win. Only when an item has NO matching category do we fall back to its
-    // name (e.g. "Pretty Poison Collection" belongs to Pretty Poison), so a catalogue that has not been
-    // categorised yet still fills the collection pages. Data-driven: nothing is hardcoded.
-    if (collectionSlugs.length === 0) {
-      const n = norm(name);
-      const hit = opts.collections.find((c) => new RegExp(`(^|[^a-z0-9])${norm(c.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(n));
-      if (hit) collectionSlugs = [hit.slug];
+    // ---- categories → membership / featured ----------------------------------------------------
+    const refs = [
+      ...(data.categories ?? []).map((c) => ({ id: c.id ?? '', ordinal: c.ordinal })),
+      ...(data.category_id ? [{ id: data.category_id, ordinal: undefined }] : []),
+    ].filter((r) => r.id);
+    const directIds = [...new Set(refs.map((r) => r.id))];
+    const memberSlugs = new Set<string>();
+    for (const id of directIds) {
+      let cur = categoryById.get(id);
+      const seen = new Set<string>();
+      while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        memberSlugs.add(cur.slug);
+        cur = cur.parentId ? categoryById.get(cur.parentId) : undefined;
+      }
     }
+    const categoryRefs = directIds
+      .filter((id) => categoryById.has(id))
+      .map((id) => ({ id, ordinal: refs.find((r) => r.id === id)?.ordinal ?? Number.MAX_SAFE_INTEGER }));
 
     // ---- slug (unique, stable) -----------------------------------------------------------------
     let slug = slugify(name);
@@ -207,12 +287,14 @@ export function mapCatalog(objects: SquareCatalogObject[], counts: InventoryCoun
       id: item.id,
       slug,
       name,
-      description: toPlainText(data.description_plaintext || data.description) || undefined,
-      collections: [...new Set(collectionSlugs)],
+      description: toPlainText(data.description_plaintext) || toPlainText(data.description) || undefined,
+      collections: [...memberSlugs],
+      categoryRefs,
       images,
       variants,
       optionGroups,
-      featured: catNames.has(norm(opts.featuredCategory)),
+      modifierGroups,
+      featured: directIds.some((id) => rawCategoryName(id) === featuredId),
     });
   }
   return products;

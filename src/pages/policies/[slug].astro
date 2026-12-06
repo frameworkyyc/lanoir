@@ -3,10 +3,11 @@ import BaseLayout from '~/layouts/BaseLayout.astro';
 import Eyebrow from '~/components/brand/Eyebrow.astro';
 import { footerPolicies } from '~/config/site';
 
-export function getStaticPaths() {
-  return footerPolicies.map((p) => ({ params: { slug: p.href.split('/').pop()! }, props: { label: p.label } }));
-}
-const { label } = Astro.props;
+export const prerender = false; // the shop menu is built live from Square's categories
+
+const policy = footerPolicies.find((p) => p.href.split('/').pop() === Astro.params.slug);
+if (!policy) return new Response(null, { status: 404 });
+const label = policy.label;
 ---
 <!-- TODO(client): real policy text. No shipping, returns, privacy or terms content has been supplied — none is invented. -->
 <BaseLayout title={label} path={Astro.url.pathname}>

@@ -19,7 +19,7 @@ import Moon from '~/components/brand/Moon.astro';
     --e: 5.25rem;
     position: absolute; z-index: 3; pointer-events: none;
     width: var(--e); height: var(--e);
-    right: calc(var(--gutter) + 0.5rem); top: calc(var(--seam-y, 50%)); translate: 0 -50%;
+    left: 50%; top: calc(var(--seam-y, 50%)); translate: -50% -50%;
   }
   .eclipse__par { position: absolute; inset: 0; }
   .eclipse__par > * { position: absolute; border-radius: 50%; }
@@ -43,7 +43,7 @@ import Moon from '~/components/brand/Moon.astro';
   .eclipse__disc :global(.eclipse__crescent) { width: 58%; height: 58%; color: var(--warm-white); opacity: 0.92; }
 
   @media (min-width: 48rem) {
-    .eclipse { --e: 8.5rem; right: auto; left: 50%; top: var(--seam-y, 34%); translate: -50% -50%; }
+    .eclipse { --e: clamp(5.5rem, 12.5svh, 8.5rem); top: var(--seam-y, 34%); }
   }
 
   @media (prefers-reduced-motion: no-preference) {

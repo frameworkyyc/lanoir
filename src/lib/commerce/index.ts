@@ -31,8 +31,8 @@ export function getCommerce(): CommerceProvider {
  */
 export const commerce: CommerceProvider = {
   get name() { return getCommerce().name; },
-  getCollections: (kind) => getCommerce().getCollections(kind),
-  getCollection: (slug) => getCommerce().getCollection(slug),
+  getCategories: () => getCommerce().getCategories(),
+  getCategory: (idOrSlug) => getCommerce().getCategory(idOrSlug),
   getProducts: (query) => getCommerce().getProducts(query),
   getProduct: (slug) => getCommerce().getProduct(slug),
   quoteCart: (lines) => getCommerce().quoteCart(lines),

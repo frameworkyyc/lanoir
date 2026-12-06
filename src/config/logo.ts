@@ -1,51 +1,46 @@
 /**
  * THE ONLY FILE THAT KNOWS HOW THE LOGO ASSETS ARE BUILT.
  *
- * Masters (never modified) live in src/assets/brand/:
- *   logo-original.png  the full script logo (1920×1080 raster, charcoal ground baked in)
- *   logo-icon.png      the LN monogram (1283×1226, opaque on black)
- * `npm run brand-images` generates optimised WebP variants into public/brand/ — static files, so
- * server-rendered pages never need runtime image transformation.
+ * The owner's original SVGs are used unmodified (byte-identical; SHA-256 pinned in tests/logo.test.ts):
+ *   MAIN LOGO.svg        monogram + LA NOIR + BADASS WITCHERY       → public/brand/logo-main.svg
+ *   LOGO NO_B.A.W.svg    the shorter lockup, no Badass Witchery     → public/brand/logo-short.svg
+ *   MONOGRAM.svg         the LN monogram                            → public/brand/logo-monogram.svg
+ * The originals (with their real names) are kept in src/assets/brand/. Each SVG is a 1500×1500 canvas with the artwork
+ * in the middle, so the component shows only the artwork's window (`crop`, in SVG units) with CSS: the files themselves
+ * are never edited, redrawn or recoloured.
  *
- * When a transparent PNG/SVG master arrives: replace the master, re-run `npm run brand-images`
- * (or point `variants` at the SVG), update the dimensions, set `crop: null` / `blend: false`.
- * Layouts stay untouched because they only use <Logo />.
+ * Which lockup where:
+ *   full   MAIN LOGO, the default. Footer, digital card, any placement with room for the Badass Witchery line.
+ *   short  LOGO NO_B.A.W, where the full one would shrink the wording to nothing (the site headers).
+ *   icon   MONOGRAM, only for genuinely compact placements (landing seal, product fallback).
+ *
+ * The artwork is BLACK (with a thin white keyline), so on the site's dark surfaces it sits on a light plate (Logo.astro).
  */
 
-export interface LogoVariant { w: number; url: string }
+export interface LogoAsset {
+  src: string;
+  /** The visible artwork inside the SVG canvas, with a small margin: x, y, width, height in SVG units. */
+  crop: { x: number; y: number; w: number; h: number };
+  /** The SVG canvas size the crop is measured in. */
+  canvas: number;
+  alt: string;
+}
 
-export const logo = {
-  variants: [480, 960, 1440, 1920].map((w) => ({ w, url: `/brand/logo-${w}.webp` })) as LogoVariant[],
-  width: 1920,
-  height: 1080,
-  alt: 'LaNoir — Bad Ass Witchery',
-  /** Ground the raster was designed on (Brand System: Logo Charcoal). */
-  ground: '#343131',
-  /**
-   * Visible window into the source image, in source pixels.
-   * Artwork bounds measured: x 511–1349, y 182–966 (838×784).
-   * Window = artwork + 10% of artwork width (84px) clear space each side.
-   */
-  crop: { x: 427, y: 98, w: 1006, h: 952, sourceW: 1920, sourceH: 1080 } as
-    | { x: number; y: number; w: number; h: number; sourceW: number; sourceH: number }
-    | null,
-  /** Brand System minimum for full artwork on screen. */
-  minWidthPx: 320,
-};
+const alt = 'LaNoir — Badass Witchery';
+const canvas = 1500;
 
-/**
- * LN monogram — the icon version of the logo, for SMALL placements only
- * (header, mobile menu, favicon). The full logo stays the master for everything large
- * (footer, packaging, social). Never use both together in one lockup.
- *
- * The supplied file is an opaque PNG on pure black. We never edit it: on dark surfaces it is
- * displayed with `mix-blend-mode: screen`, which makes the black vanish.
- */
-export const logoIcon = {
-  variants: [112, 168, 224, 336].map((w) => ({ w, url: `/brand/logo-icon-${w}.webp` })) as LogoVariant[],
-  width: 1283,
-  height: 1226,
-  alt: 'LaNoir — Bad Ass Witchery',
-  /** True while the asset has a black ground that must be blended away (dark surfaces only). */
-  blend: true,
-};
+// crop = measured visible bounds of each SVG (rendered, any alpha) + 20 units of margin
+export const logos = {
+  full: { src: '/brand/logo-main.svg', crop: { x: 290, y: 421, w: 952, h: 844 }, canvas, alt },
+  short: { src: '/brand/logo-short.svg', crop: { x: 322, y: 450, w: 904, h: 739 }, canvas, alt },
+  icon: { src: '/brand/logo-monogram.svg', crop: { x: 371, y: 463, w: 907, h: 622 }, canvas, alt },
+} as const satisfies Record<string, LogoAsset>;
+
+export type LogoKind = keyof typeof logos;
+
+/** Pinned hashes of the supplied originals (the public/ copies must stay byte-identical). */
+export const LOGO_SHA256 = {
+  'logo-main.svg': '9c81cf6878939af8cae67247b0043780d45baa95bbdf047ff2fb5a508024a30e',
+  'logo-short.svg': '56002f470e2a05864ef31333e268d0cc69e8a8f4ae3a80df76246dbba03f1429',
+  'logo-monogram.svg': '89f1e6206dbbb0299787140e01cbf91ae24b95e3edd3d3af96ff843045df115b',
+} as const;

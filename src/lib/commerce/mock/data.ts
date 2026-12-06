@@ -19,7 +19,8 @@
  * TODO(client): supply real names, prices, variants, materials and photography.
  * ========================================================================== */
 
-import type { Media, OptionGroup, Product } from '../types.ts';
+import { withProductCounts } from '../categories.ts';
+import type { Category, Media, OptionGroup, Product } from '../types.ts';
 
 /** TODO(client): confirm currency. CAD assumed for the prototype only. */
 const CURRENCY = 'CAD';
@@ -41,12 +42,22 @@ const SIZES = ['S', 'M', 'L', 'XL'];
 const sized = (id: string, price: number) =>
   SIZES.map((s) => variant(`${id}-${s.toLowerCase()}`, price, { Size: s }, s));
 
-/* ---- Collections: see src/config/collections.ts (shared with the Square provider) ---- */
-export { collections } from '../../../config/collections.ts';
+/* ---- Categories (ALL MOCK; Square supplies the real tree) ---------------------------------- */
+const mockCategory = (slug: string, name: string, order: number, parentId?: string): Category => ({
+  id: `mock-cat-${slug}`, slug, name, order, productCount: 0, ...(parentId ? { parentId } : {}),
+});
+const rawCategories: Category[] = [
+  mockCategory('pretty-poison', 'Pretty Poison', 1),
+  mockCategory('after-dark', 'After Dark', 2),
+  mockCategory('mystic-minis', 'Mystic Minis', 3),
+  mockCategory('pride-exclusive', 'Pride Exclusive', 4),
+  mockCategory('statement-wear', 'Statement Wear', 5),
+  mockCategory('accessories', 'Accessories', 6),
+];
 
 /* ---- Products (ALL MOCK) ---------------------------------------------------- */
 
-type RawProduct = Omit<Product, 'optionGroups'>;
+type RawProduct = Omit<Product, 'optionGroups' | 'modifierGroups'> & { modifierGroups?: Product['modifierGroups'] };
 
 const rawProducts: RawProduct[] = [
   // ---- Pretty Poison
@@ -57,6 +68,13 @@ const rawProducts: RawProduct[] = [
     collections: ['pretty-poison'],
     images: [photo('Pretty Poison Box Set (mock)', '50% 40%'), photo('Pretty Poison Box Set detail (mock)')],
     variants: [variant('mock-pp-box-1', 6500)],
+    modifierGroups: [{
+      id: 'mock-colour-list', name: 'Colour', minSelected: 1, maxSelected: 1, images: [],
+      choices: [
+        { id: 'mock-colour-black', name: 'Black', price: { amount: 0, currency: CURRENCY }, image: { src: '/brand/logo-monogram.svg', alt: 'Black option' } },
+        { id: 'mock-colour-pink', name: 'Pink', price: { amount: 200, currency: CURRENCY }, image: { src: '/brand/logo-monogram.svg', alt: 'Pink option' } },
+      ],
+    }],
     featured: true,
   },
   {
@@ -176,4 +194,7 @@ const groupsOf = (p: RawProduct): OptionGroup[] => {
   return [...map].map(([name, values]) => ({ name, values: values.map((value) => ({ value })) }));
 };
 
-export const products: Product[] = rawProducts.map((p) => ({ ...p, optionGroups: groupsOf(p) }));
+export const products: Product[] = rawProducts.map((p) => ({ ...p, optionGroups: groupsOf(p), modifierGroups: p.modifierGroups ?? [] }));
+
+/** Categories that contain products, with counts (same rule as the Square provider). */
+export const categories: Category[] = withProductCounts(rawCategories, products);

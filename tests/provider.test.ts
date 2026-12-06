@@ -26,10 +26,12 @@ describe('Square provider (against a Square-shaped fake)', () => {
     assert.deepEqual(inv.body.location_ids, ['L0SZPKA80GMNA']);
     assert.ok(!inv.body.catalog_object_ids.includes('VAR_CANDLE'), 'untracked variations are not looked up');
   });
-  it('filters by collection and featured flag; collections need no Square call', async () => {
+  it('filters by collection and featured flag; categories come from the same Square snapshot', async () => {
     const { provider, calls } = make();
-    assert.equal((await provider.getCollections()).length, 6);
-    assert.equal(calls.length, 0);
+    const slugs = (await provider.getCategories()).map((category) => category.slug);
+    assert.deepEqual(slugs.sort(), ['accessories-jewelry', 'after-dark', 'mystic-minis', 'pretty-poison', 'pride-exclusive', 'statement-wear']);
+    assert.ok(!slugs.includes('featured'), 'the Featured flag is not a collection');
+    assert.equal(calls.filter((c) => c.path === '/v2/catalog/list').length, 1);
     assert.deepEqual((await provider.getProducts({ featured: true })).map((p) => p.slug), ['pretty-poison-box-set']);
     assert.deepEqual((await provider.getProducts({ collection: 'mystic-minis' })).map((p) => p.name).sort(), ['Astrology Earrings', 'Mini Skull Charm']);
   });
@@ -57,6 +59,19 @@ describe('Square provider (against a Square-shaped fake)', () => {
     const link = calls.find((c) => c.path === '/v2/online-checkout/payment-links')!;
     assert.deepEqual(link.body.order.line_items, [{ catalog_object_id: 'VAR_BOX', quantity: '2' }]);
     assert.equal(link.body.idempotency_key, 'idem-fixed');
+  });
+  it('checkout preserves selected Square modifiers after fresh server validation', async () => {
+    const { provider, calls } = make();
+    const res = await provider.createCheckout({
+      lines: [{ variantId: 'VAR_CHARM_S', modifierIds: ['MOD_PINK'], quantity: 1 }],
+      expectedSubtotal: 1600,
+    }, { origin: 'https://lanoir.example.com' });
+    assert.equal(res.url, 'https://sandbox.square.link/u/abc123');
+    const link = calls.find((c) => c.path === '/v2/online-checkout/payment-links')!;
+    assert.deepEqual(link.body.order.line_items, [{
+      catalog_object_id: 'VAR_CHARM_S', quantity: '1',
+      modifiers: [{ catalog_object_id: 'MOD_PINK', quantity: '1' }],
+    }]);
   });
   it('checkout is refused (and Square is never asked to create a link) for sold-out / changed-price / unknown lines', async () => {
     const { provider, calls } = make();

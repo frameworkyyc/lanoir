@@ -3,11 +3,13 @@
  * Server-side only. Square is the source of truth for products, prices, variations,
  * images and inventory; nothing here persists data.
  */
-import type { Product } from '../types.ts';
+import { withProductCounts } from '../categories.ts';
+import type { Category, Product } from '../types.ts';
 import { cached } from './cache.ts';
 import { squareRequest, type FetchLike } from './client.ts';
 import type { SquareConfig } from './config.ts';
 import type { InventoryCounts } from './inventory.ts';
+import { mapCategories } from './categories.ts';
 import { mapCatalog, trackedVariationIds, type MapOptions, type MapWarning } from './mapper.ts';
 import type { SquareCatalogObject, SquareInventoryResponse, SquareListCatalogResponse } from './types.ts';
 
@@ -19,7 +21,7 @@ export async function fetchCatalogObjects(config: SquareConfig, fetchImpl?: Fetc
     const page = await squareRequest<SquareListCatalogResponse>(
       config,
       '/v2/catalog/list',
-      { query: { types: 'ITEM,CATEGORY,IMAGE,ITEM_OPTION,ITEM_OPTION_VAL', cursor }, retry: true },
+      { query: { types: 'ITEM,CATEGORY,IMAGE,ITEM_OPTION,ITEM_OPTION_VAL,MODIFIER_LIST,MODIFIER', cursor }, retry: true },
       fetchImpl,
     );
     objects.push(...(page.objects ?? []));
@@ -69,8 +71,11 @@ export interface LoadDeps {
   now?: () => number;
 }
 
-export async function loadProducts(config: SquareConfig, deps: LoadDeps): Promise<Product[]> {
-  const key = `square:${config.environment}:${config.locationId}:products`;
+export interface Catalog { products: Product[]; categories: Category[] }
+
+/** ONE catalogue snapshot (products + the category tree), cached together so they can never disagree. */
+export async function loadCatalog(config: SquareConfig, deps: LoadDeps): Promise<Catalog> {
+  const key = `square:${config.environment}:${config.locationId}:catalog`;
   return cached(
     key,
     config.cacheSeconds,
@@ -80,21 +85,28 @@ export async function loadProducts(config: SquareConfig, deps: LoadDeps): Promis
       const counts = tracked.length ? await fetchInventoryCounts(config, tracked, deps.fetchImpl) : new Map();
       const warnings: MapWarning[] = [];
       const products = mapCatalog(objects, counts, { ...deps.mapOptions, locationId: config.locationId, now: deps.now, onWarn: (w) => warnings.push(w) });
-      logCatalogDiagnostics(products.length, products.filter((p) => p.images.length === 0).length, warnings);
-      return products;
+      const all = mapCategories(objects, { locationId: config.locationId, featuredCategory: deps.mapOptions.featuredCategory });
+      // Only categories that actually contain products are shown to customers.
+      const categories = withProductCounts(all, products);
+      logCatalogDiagnostics(products.length, products.filter((p) => p.images.length === 0).length, warnings, categories.length, all.length - categories.length);
+      return { products, categories };
     },
     { fresh: deps.fresh, now: deps.now },
   );
+}
+
+export async function loadProducts(config: SquareConfig, deps: LoadDeps): Promise<Product[]> {
+  return (await loadCatalog(config, deps)).products;
 }
 
 /**
  * Once per cache refresh (not per request): how many products and how many have no image, plus any image
  * reference Square returned that we could not resolve. Catalogue/IMAGE ids only (no names, URLs or tokens).
  */
-function logCatalogDiagnostics(total: number, withoutImages: number, warnings: MapWarning[]): void {
+function logCatalogDiagnostics(total: number, withoutImages: number, warnings: MapWarning[], categories = 0, emptyCategories = 0): void {
   const byCode = new Map<string, number>();
   for (const w of warnings) byCode.set(w.code, (byCode.get(w.code) ?? 0) + 1);
-  console.info('[catalog] mapped', { products: total, withoutImages, unresolvedImageRefs: warnings.length });
+  console.info('[catalog] mapped', { products: total, withoutImages, unresolvedImageRefs: warnings.length, categories, emptyCategories });
   if (warnings.length > 0) {
     console.warn('[catalog] image references could not be resolved', {
       byCode: Object.fromEntries(byCode),

@@ -1,11 +1,24 @@
 ---
 import ListingPage from '~/components/commerce/ListingPage.astro';
 import { commerce } from '~/lib/commerce';
+import { topLevel } from '~/lib/commerce/categories';
 import { markUnavailable, settle } from '~/lib/catalog-result';
 
 export const prerender = false; // live Square data
 
-const result = await settle(commerce.getProducts());
+// One catalogue snapshot: the category tree and every eligible product (the full catalogue stays reachable here).
+const result = await settle(Promise.all([commerce.getCategories(), commerce.getProducts()]));
 if (!result.ok) markUnavailable(Astro);
+const [categories, products] = result.ok ? result.data : [[], []];
 ---
-<ListingPage title="Shop All" heading={['Shop', 'all.']} eyebrow="Everything" intro="A complete view of available LaNoir products." products={result.ok ? result.data : []} status={result.ok ? 'ok' : 'error'} path="/shop" />
+<ListingPage
+  title="Shop All"
+  heading={['Shop', 'all.']}
+  eyebrow="Everything"
+  intro="A complete view of available LaNoir products."
+  {products}
+  status={result.ok ? 'ok' : 'error'}
+  path="/shop"
+  browse={{ categories: topLevel(categories), all: categories, label: 'Collections', heading: 'Browse by collection' }}
+  gridHeading="All products"
+/>

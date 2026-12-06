@@ -55,14 +55,39 @@ export interface OptionGroup {
   values: { value: string; /** CSS hex colour if the provider supplies one (Square colour options). */ swatch?: string }[];
 }
 
+/** A Square modifier such as a colour, finish or add-on. */
+export interface ModifierChoice {
+  id: string;
+  name: string;
+  price: Money;
+  image?: Media;
+  selectedByDefault?: boolean;
+}
+
+export interface ModifierGroup {
+  id: string;
+  name: string;
+  minSelected: number;
+  /** 0 means Square allows any number. */
+  maxSelected: number;
+  choices: ModifierChoice[];
+  /** Images attached to the list itself rather than to one specific choice. */
+  images: Media[];
+}
+
 export interface Product {
   id: string;
   slug: string;
   name: string;
   /** Free-form product type if the provider has one. Not used for navigation. */
   category?: string;
-  /** Slugs of every collection this product belongs to. */
+  /**
+   * Slugs of every Square category this product belongs to, including the ancestors of each category
+   * (a product in "Poisoned Petals" is also in its parent "After Dark"). Square owns this membership.
+   */
   collections: string[];
+  /** Ids of the categories the product is DIRECTLY assigned to in Square, with Square's per-category ordinal. */
+  categoryRefs?: { id: string; ordinal: number }[];
   summary?: string;
   description?: string;
   /** Free-form spec rows (materials, dimensions…). Optional per product. */
@@ -72,25 +97,39 @@ export interface Product {
   variants: Variant[];
   /** Ordered option groups derived from the variants. Empty when there are no options. */
   optionGroups: OptionGroup[];
+  /** Square modifier lists applied to this item, in merchant order. */
+  modifierGroups: ModifierGroup[];
   featured?: boolean;
 }
 
-export type CollectionKind = 'signature' | 'exclusive' | 'category';
-
-export interface Collection {
+/**
+ * A Square category. Square is the source of truth for the name, hierarchy, ordering, artwork and
+ * membership; nothing here is hand-maintained. `id` is Square's stable catalogue id; `slug` is derived
+ * from the current name (legacy slugs are redirected in config/legacy-routes.ts).
+ */
+export interface Category {
+  id: string;
   slug: string;
   name: string;
-  kind: CollectionKind;
-  /** Position within its kind, used for the 01/02/03 numbering. */
+  parentId?: string;
+  /** Position among siblings, from Square's own ordering (lower first). */
   order: number;
+  /** Square's category artwork (first resolvable image), if any. */
+  image?: Media;
+  /** Eligible products in this category and all of its descendants (each product counted once). */
+  productCount: number;
+}
+
+/** A category plus the editorial copy Square cannot hold (tagline, description). */
+export interface Collection extends Category {
   tagline: string;
   description: string;
-  image?: Media;
 }
 
 export type ProductSort = 'featured' | 'price-asc' | 'price-desc' | 'name';
 
 export interface ProductQuery {
+  /** Category slug. Includes products in any descendant category. */
   collection?: string;
   featured?: boolean;
   limit?: number;
@@ -104,6 +143,8 @@ export interface ProductQuery {
 /** What the browser is allowed to send: ids and quantities only — NEVER prices. */
 export interface CartLineInput {
   variantId: string;
+  /** CatalogModifier ids selected for this exact line. */
+  modifierIds?: string[];
   quantity: number;
 }
 
@@ -111,6 +152,7 @@ export type LineIssue =
   | { code: 'not-found' }
   | { code: 'sold-out' }
   | { code: 'unavailable' }
+  | { code: 'invalid-modifiers' }
   | { code: 'insufficient-stock'; available: number };
 
 /** A cart line as validated by the server against the catalogue. */
@@ -120,6 +162,7 @@ export interface QuotedLine {
   productName: string;
   variantTitle: string;
   options: Record<string, string>;
+  modifiers: { id: string; name: string; price: Money }[];
   image?: Media;
   quantity: number;
   unitPrice: Money;
@@ -181,8 +224,10 @@ export class CommerceError extends Error {
  */
 export interface CommerceProvider {
   readonly name: string;
-  getCollections(kind?: CollectionKind): Promise<Collection[]>;
-  getCollection(slug: string): Promise<Collection | undefined>;
+  /** Active Square categories (any depth), in Square's order. Empty categories are omitted. */
+  getCategories(): Promise<Category[]>;
+  /** Looks up by Square id or by current slug. */
+  getCategory(idOrSlug: string): Promise<Category | undefined>;
   getProducts(query?: ProductQuery): Promise<Product[]>;
   getProduct(slug: string): Promise<Product | undefined>;
   /** Validates + prices cart lines with current data. Never throws for bad lines; flags them. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { collections, FEATURED_CATEGORY } from '../src/config/collections.ts';
+import { FEATURED_CATEGORY } from '../src/config/collections.ts';
 import { mapCatalog, type MapWarning } from '../src/lib/commerce/square/mapper.ts';
 import type { SquareCatalogObject } from '../src/lib/commerce/square/types.ts';
 import { cardStatus, priceLabel } from '../src/lib/format.ts';
@@ -35,7 +35,7 @@ const objects: SquareCatalogObject[] = [
 
 const warnings: MapWarning[] = [];
 const counts = new Map<string, number>([['V8', 0]]);
-const products = mapCatalog(objects, counts, { locationId: LOC, collections, featuredCategory: FEATURED_CATEGORY, onWarn: (w) => warnings.push(w) });
+const products = mapCatalog(objects, counts, { locationId: LOC, featuredCategory: FEATURED_CATEGORY, onWarn: (w) => warnings.push(w) });
 const by = (name: string) => products.find((p) => p.name === name)!;
 
 describe('Square images → product images', () => {
@@ -81,9 +81,9 @@ describe('Square images → product images', () => {
 });
 
 describe('collections and availability', () => {
-  it('an uncategorised item joins the collection named in its title; a Square category always wins', () => {
-    assert.deepEqual(by('Pretty Poison Collection').collections, ['pretty-poison']);
-    assert.deepEqual(by('Pretty Poison Candle').collections, ['after-dark']);
+  it('membership comes ONLY from Square categories: a product name never puts it in a collection', () => {
+    assert.deepEqual(by('Pretty Poison Collection').collections, []); // uncategorised in Square, so in no collection
+    assert.deepEqual(by('Pretty Poison Candle').collections, ['after-dark']); // its Square category wins
     assert.deepEqual(by('Single Image Item').collections, []);
   });
 

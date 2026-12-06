@@ -1,22 +1,47 @@
 ---
+export const prerender = false; // the shop menu is built live from Square's categories
 import BaseLayout from '~/layouts/BaseLayout.astro';
 import Eyebrow from '~/components/brand/Eyebrow.astro';
 import Picture from '~/components/media/Picture.astro';
+import { about } from '~/config/about';
+const idOf = (heading: string) => `about-${heading.toLowerCase().replace(/\W+/g, '-')}`;
 ---
 <BaseLayout title="About LaNoir" description="LaNoir is an attitude-based brand with dark feminine energy and an inclusive, rebellious edge." path="/about">
-  <section class="container-wide about">
-    <div class="about__text">
-      <Eyebrow>About LaNoir</Eyebrow>
-      <h1 class="t-display-xl">Bold.<br /><span class="text-pink">By nature.</span></h1>
-      <p class="t-statement">An attitude-based brand with dark feminine energy and an inclusive, rebellious edge.</p>
-      <p class="t-body t-muted">Badass individuality is the brand. Witchy is part of the aesthetic. Curated box sets, signature collections and wearable statements connect through bold self-expression, not a narrow demographic.</p>
-      <!-- TODO(client): the real brand story / founder introduction. Nothing is invented here. -->
+  <div class="container-wide about">
+    <div class:list={['about__top', { 'about__top--portrait': !!about.portrait }]}>
+      <div class="about__intro">
+        <Eyebrow>About LaNoir</Eyebrow>
+        <h1 class="t-display-xl">Bold.<br /><span class="text-pink">By nature.</span></h1>
+        <p class="t-statement">{about.intro}</p>
+        <p class="t-body t-muted">Badass individuality is the brand. Witchy is part of the aesthetic. Curated box sets, signature collections and wearable statements connect through bold self-expression, not a narrow demographic.</p>
+      </div>
+      {about.portrait && <Picture media={about.portrait} ratio="4/5" sizes="(min-width: 64rem) 40vw, 100vw" eager />}
     </div>
-    <Picture ratio="4/5" variant="neutral" label="ABOUT — behind-the-brand photograph" sizes="(min-width: 64rem) 40vw, 100vw" />
-  </section>
+
+    <div class="about__sections">
+      {about.sections.map((section) => (
+        <section class="about__section" aria-labelledby={idOf(section.heading)}>
+          <h2 id={idOf(section.heading)} class="about__h t-display-sm">{section.heading}</h2>
+          {section.paragraphs.map((p) => <p class="t-body about__p">{p}</p>)}
+          {section.pull && <p class="about__pull t-statement-sm text-pink">{section.pull}</p>}
+        </section>
+      ))}
+    </div>
+  </div>
 </BaseLayout>
 <style>
   .about { display: grid; gap: var(--space-xl); padding-block: var(--space-xl) 0; }
-  .about__text { display: grid; gap: var(--space-m); justify-items: start; align-content: start; }
-  @media (min-width: 64rem) { .about { grid-template-columns: 7fr 5fr; gap: var(--space-2xl); padding-block: var(--space-2xl) 0; } }
+  .about__top { display: grid; gap: var(--space-xl); }
+  .about__intro { display: grid; gap: var(--space-m); justify-items: start; align-content: start; max-width: 46rem; }
+  .about__sections { display: grid; gap: var(--space-l); }
+  .about__section { display: grid; gap: var(--space-s); justify-items: start; align-content: start; padding-top: var(--space-m); border-top: var(--border-thin); }
+  .about__h { font-family: var(--font-display); text-transform: uppercase; line-height: 1; }
+  .about__p { max-width: 38rem; text-wrap: pretty; }
+  .about__pull { margin-top: var(--space-2xs); }
+  @media (min-width: 64rem) {
+    .about { padding-block: var(--space-2xl) 0; gap: var(--space-2xl); }
+    .about__top--portrait { grid-template-columns: 7fr 5fr; gap: var(--space-2xl); }
+    /* Meet LaNoir, then The Inspiration Behind LaNoir: side by side under the intro, in reading order. */
+    .about__sections { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xl); }
+  }
 </style>

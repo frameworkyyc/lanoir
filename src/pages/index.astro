@@ -43,7 +43,7 @@ const split = (label: string) => {
     <header class="landing__top">
       <div class="mono">
         <span class="mono__halo" data-depth="6" aria-hidden="true"></span>
-        <Logo variant="icon" width="6.5rem" sizes="104px" class="mono__logo" eager />
+        <Logo variant="icon" width="var(--mono)" class="mono__logo" eager />
         <span class="mono__sheen" aria-hidden="true"></span>
       </div>
       <div class="landing__eyebrow"><Eyebrow rule={false}>{landing.eyebrow}</Eyebrow></div>
@@ -147,6 +147,8 @@ const split = (label: string) => {
     display: flex; flex-direction: column; overflow: hidden;
   }
   .landing[data-seen] { --k: 0.4; }
+  /* Phone: the eclipse sits dead centre on the seam, so the first door keeps clear of its corona. */
+  .door--shop { padding-bottom: 4.5rem; }
 
   /* ---- Header: monogram + eyebrow, on the vertical axis ---------------------------------- */
   .landing__top {
@@ -285,9 +287,17 @@ const split = (label: string) => {
   @media (min-width: 48rem) {
     .landing { --mono: 6.5rem; }
     .landing__top { padding-top: max(1.5rem, env(safe-area-inset-top)); padding-bottom: 1rem; gap: 0.9rem; }
-    .stage { --seam-y: 29%; }
+    /* The eclipse sits on the seam at the same height as the centre of both illustrations (they sit at 6% from the top
+       of their door), so sigil, eclipse and constellation form one level, symmetrical row. */
+    .landing { --art-top: 5%; }
+    .stage { --seam-y: calc(var(--art-top) + var(--decor) / 2); }
     .doors { grid-template-rows: none; grid-template-columns: 1fr 1fr; }
     .door { padding: var(--space-xl) var(--gutter); gap: 0.5rem; }
+    /* Mirror the two doors about the seam: The Shop's text hugs the seam from the left, Spiritual Services' from the
+       right, so both blocks start the same distance from the eclipse instead of one hugging the screen edge. */
+    .door--shop { justify-items: end; text-align: end; }
+    .door--shop .door__desc { text-wrap: balance; }
+    .door--spiritual { justify-items: start; text-align: start; }
     .door__label { min-height: 2lh; font-size: clamp(4rem, min(9.2vw, 14svh), 8.5rem); }
     /* Keep both door compositions on the same horizontal rhythm even when one
        description wraps to fewer lines than the other. */
@@ -295,13 +305,15 @@ const split = (label: string) => {
     .seam { left: var(--seam-x, 50%); right: auto; top: 0; bottom: 0; width: 1px; height: auto;
       background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--pink) 50%, transparent) 20%, color-mix(in srgb, var(--warm-white) 60%, transparent) 70%, transparent); }
     .landing { --decor: clamp(8rem, 26svh, 16rem); --decor-o: 1; }
-    .fx--par { right: auto; left: 50%; margin-left: calc(var(--decor) / -2); top: 6%; }
-    .door--spiritual .fx--par { top: 6%; bottom: auto; }
+    .fx--par { right: auto; left: 50%; margin-left: calc(var(--decor) / -2); top: var(--art-top); }
+    .door--spiritual .fx--par { top: var(--art-top); bottom: auto; }
     .door--shop .fx--slit { transform-origin: 100% 38%; transform: scale(0.5); background: radial-gradient(ellipse 70% 52% at 100% 38%, color-mix(in srgb, var(--pink) 22%, transparent), transparent); }
     .door--spiritual .fx--slit { transform-origin: 0 38%; transform: scale(0.5); background: radial-gradient(ellipse 70% 52% at 0% 38%, color-mix(in srgb, var(--warm-white) 9%, transparent), transparent); }
     .door--shop .fx--aura { background: radial-gradient(62% 46% at 30% 64%, color-mix(in srgb, var(--pink) 12%, transparent), transparent 100%); }
     .door--spiritual .fx--aura { background: radial-gradient(52% 40% at 70% 38%, color-mix(in srgb, var(--warm-white) 8%, transparent), transparent 100%); }
   }
+  /* Short landscape screens (iPad, small laptops): lift the artwork row so the eclipse clears the door numbers. */
+  @media (min-width: 48rem) and (max-height: 860px) { .landing { --art-top: 2.5%; } }
   /* Short phones: the type needs the room, so the artwork recedes and crops off the edge instead. */
   @media (max-width: 47.99rem) and (max-height: 760px) { .landing { --decor-o: 0.3; } .fx--par { right: -3.25rem; } }
   @media (max-width: 47.99rem) and (max-height: 760px) { .door__label { font-size: clamp(2.6rem, min(15vw, 7.6svh), 5rem); } }
