@@ -7,6 +7,7 @@ import BaseLayout from '~/layouts/BaseLayout.astro';
 import { commerce } from '~/lib/commerce';
 import { markUnavailable, settle } from '~/lib/catalog-result';
 import { canonicalProductSlug, collectionUrl, productUrl } from '~/lib/routes';
+import { variantFor } from '~/config/collections';
 import Picture from '~/components/media/Picture.astro';
 import Eyebrow from '~/components/brand/Eyebrow.astro';
 import AddToCart from '~/components/commerce/AddToCart.astro';
@@ -24,14 +25,18 @@ if (result.ok && !result.data) return new Response(null, { status: 404 }); // As
 if (!result.ok) markUnavailable(Astro);
 
 const product = result.ok ? result.data! : undefined;
-const collection = product?.collections[0] ? await commerce.getCollection(product.collections[0]) : undefined;
+// The product's collection is its top-level Square category (so related products span the whole collection,
+// not just a sub-category of one item).
+const categoriesResult = product ? await settle(commerce.getCategories()) : undefined;
+const productCategories = (categoriesResult?.ok ? categoriesResult.data : []).filter((c) => product?.collections.includes(c.slug));
+const collection = productCategories.find((c) => !c.parentId) ?? productCategories[0];
 const relatedResult = product && collection
   ? await settle(commerce.getProducts({ collection: collection.slug, excludeSlug: product.slug, limit: 4 }))
   : undefined;
 const related = relatedResult?.ok ? relatedResult.data : [];
 
 const path = `/products/${slug}`;
-const variant = (['pretty-poison', 'after-dark', 'mystic-minis'] as const).find((v) => v === collection?.slug) ?? (collection?.slug === 'pride-exclusive' ? 'pride' : 'neutral');
+const variant = collection ? variantFor(collection) : 'neutral';
 const images = product && product.images.length ? product.images : [undefined];
 const paragraphs = (product?.description ?? '').split(/\n{2,}/).map((t) => t.trim()).filter(Boolean);
 const ogImage = typeof product?.images[0]?.src === 'string' ? product.images[0].src : undefined;

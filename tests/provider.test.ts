@@ -26,12 +26,12 @@ describe('Square provider (against a Square-shaped fake)', () => {
     assert.deepEqual(inv.body.location_ids, ['L0SZPKA80GMNA']);
     assert.ok(!inv.body.catalog_object_ids.includes('VAR_CANDLE'), 'untracked variations are not looked up');
   });
-  it('filters by collection and featured flag; collections need no Square call', async () => {
+  it('filters by collection and featured flag; categories come from the same Square snapshot', async () => {
     const { provider, calls } = make();
-    const collectionSlugs = (await provider.getCollections()).map((collection) => collection.slug);
-    assert.ok(collectionSlugs.includes('natures-alchemy'));
-    assert.ok(collectionSlugs.includes('frost-flare'));
-    assert.equal(calls.length, 0);
+    const slugs = (await provider.getCategories()).map((category) => category.slug);
+    assert.deepEqual(slugs.sort(), ['accessories-jewelry', 'after-dark', 'mystic-minis', 'pretty-poison', 'pride-exclusive', 'statement-wear']);
+    assert.ok(!slugs.includes('featured'), 'the Featured flag is not a collection');
+    assert.equal(calls.filter((c) => c.path === '/v2/catalog/list').length, 1);
     assert.deepEqual((await provider.getProducts({ featured: true })).map((p) => p.slug), ['pretty-poison-box-set']);
     assert.deepEqual((await provider.getProducts({ collection: 'mystic-minis' })).map((p) => p.name).sort(), ['Astrology Earrings', 'Mini Skull Charm']);
   });

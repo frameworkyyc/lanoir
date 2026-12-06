@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { collections, FEATURED_CATEGORY } from '../src/config/collections.ts';
+import { FEATURED_CATEGORY } from '../src/config/collections.ts';
 import { mapCatalog, slugify, trackedVariationIds } from '../src/lib/commerce/square/mapper.ts';
+import type { SquareCatalogObject } from '../src/lib/commerce/square/types.ts';
 import { catalogObjects, inventoryCounts, LOCATION } from './fixtures/square.ts';
 
 const counts = new Map(inventoryCounts.filter((c) => c.location_id === LOCATION).map((c) => [c.catalog_object_id!, Number(c.quantity)]));
-const products = mapCatalog(catalogObjects, counts, { locationId: LOCATION, collections, featuredCategory: FEATURED_CATEGORY });
+const products = mapCatalog(catalogObjects, counts, { locationId: LOCATION, featuredCategory: FEATURED_CATEGORY });
 const bySlug = (slug: string) => products.find((p) => p.slug === slug)!;
 const byName = (name: string) => products.find((p) => p.name === name)!;
 
@@ -94,13 +95,14 @@ describe('Square → Product mapping', () => {
     assert.equal(bySlug('not-straight-not-sorry-tee').images[0].alt, 'Not Straight Not Sorry Tee');
   });
 
-  it('categories match collections case-insensitively; Featured sets the flag; unknown categories ignored', () => {
+  it('membership is each product\'s Square categories (slug from the Square name); Featured only sets the flag', () => {
     assert.deepEqual(bySlug('after-dark-skull-candle').collections, ['after-dark']); // "after dark"
-    assert.deepEqual(byName('Astrology Earrings').collections.sort(), ['accessories', 'mystic-minis']); // "MYSTIC MINIS"
+    assert.deepEqual(byName('Astrology Earrings').collections.sort(), ['accessories-jewelry', 'mystic-minis']); // "MYSTIC MINIS"
     assert.deepEqual(bySlug('not-straight-not-sorry-tee').collections.sort(), ['pride-exclusive', 'statement-wear']);
     assert.equal(bySlug('pretty-poison-box-set').featured, true);
     assert.equal(bySlug('after-dark-skull-candle').featured, false);
-    assert.ok(!products.some((p) => p.collections.includes('some-unrelated-category')));
+    // the "Featured" flag category is never a customer-facing collection
+    assert.ok(!products.some((p) => p.collections.includes('featured')));
   });
 
   it('slugs are unique and deterministic when names collide', () => {
@@ -119,7 +121,7 @@ describe('Square → Product mapping', () => {
     const box = objs.find((o) => o.id === 'ITEM_BOX')!;
     box.item_data!.description_plaintext = undefined;
     box.item_data!.description = '<p>Hello <script>alert(1)</script>world</p>';
-    const p = mapCatalog(objs, counts, { locationId: LOCATION, collections, featuredCategory: FEATURED_CATEGORY }).find((x) => x.id === 'ITEM_BOX')!;
+    const p = mapCatalog(objs, counts, { locationId: LOCATION, featuredCategory: FEATURED_CATEGORY }).find((x) => x.id === 'ITEM_BOX')!;
     assert.ok(!/[<>]/.test(p.description!));
   });
 });
@@ -128,5 +130,26 @@ describe('slugify', () => {
   it('handles accents, symbols and empties', () => {
     assert.equal(slugify('Crème Brûlée & Co.'), 'creme-brulee-and-co');
     assert.equal(slugify('!!!'), 'item');
+  });
+});
+
+describe('modifier lists hidden from customers in Square', () => {
+  it('are neither shown nor required online (a required hidden list would make the product impossible to buy)', () => {
+    const list = (id: string, name: string) => ({
+      type: 'MODIFIER_LIST', id, modifier_list_data: { name, modifier_type: 'LIST', selection_type: 'SINGLE', min_selected_modifiers: 1, max_selected_modifiers: 1,
+        modifiers: [{ type: 'MODIFIER', id: `${id}_M`, modifier_data: { name: 'Black', modifier_list_id: id, price_money: { amount: 0, currency: 'CAD' } } }] },
+    }) as SquareCatalogObject;
+    const item = (info: Record<string, unknown>[]) => ({
+      type: 'ITEM', id: 'ITEM_HID', present_at_all_locations: true, created_at: '2026-01-01T00:00:00Z',
+      item_data: { name: 'Hidden Lists', product_type: 'REGULAR', modifier_list_info: info, variations: [{ type: 'ITEM_VARIATION', id: 'VAR_HID', present_at_all_locations: true, item_variation_data: { item_id: 'ITEM_HID', name: 'Regular', pricing_type: 'FIXED_PRICING', price_money: { amount: 1000, currency: 'CAD' } } }] },
+    }) as SquareCatalogObject;
+    const names = (info: Record<string, unknown>[]) =>
+      mapCatalog([list('L_STAFF', 'Staff only'), list('L_SHOWN', 'Shown'), item(info)], new Map(), { locationId: LOCATION, featuredCategory: FEATURED_CATEGORY })[0].modifierGroups.map((g) => g.name);
+    assert.deepEqual(names([
+      { modifier_list_id: 'L_STAFF', enabled: true, hidden_from_customer: true, hidden_from_customer_override: 'YES', ordinal: 0 },
+      { modifier_list_id: 'L_SHOWN', enabled: true, hidden_from_customer: false, hidden_from_customer_override: 'NOT_SET', ordinal: 1 },
+    ]), ['Shown']);
+    // a per-item override of NO shows a list that is hidden by default
+    assert.deepEqual(names([{ modifier_list_id: 'L_STAFF', enabled: true, hidden_from_customer: true, hidden_from_customer_override: 'NO', ordinal: 0 }]), ['Staff only']);
   });
 });

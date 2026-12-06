@@ -83,7 +83,7 @@ const icons: Record<string, string> = {
         </button>
       </div>
       <div class="stage">
-        <Logo variant="full" width="20rem" eager class="top__logo" />
+        <Logo variant="full" width="17rem" eager class="top__logo" />
         <!-- Launch animation: purely decorative, plays once, then disappears (the finished logo is held). -->
         <div class="magic" aria-hidden="true">
           <svg class="magic__ring" viewBox="0 0 100 100" focusable="false">
@@ -171,12 +171,12 @@ const icons: Record<string, string> = {
 
   .card { min-height: 100dvh; display: flex; flex-direction: column; }
 
-  /* The logo's own charcoal ground runs edge to edge, so the artwork sits seamlessly on it. */
+  /* The black logo sits on its light plate, centred on the charcoal header. */
   .top { background: var(--charcoal); padding: max(0.25rem, env(safe-area-inset-top)) var(--gutter) var(--space-s); display: grid; justify-items: center; }
   .top__utils { justify-self: end; display: flex; gap: var(--space-2xs); margin-right: -0.5rem; }
   .util { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--touch); padding: 0 0.6rem; color: var(--warm-white); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.04em; transition: color var(--dur-base); }
   .util:hover { color: var(--pink); }
-  .stage { position: relative; width: min(20rem, 100%); }
+  .stage { position: relative; width: min(17rem, 100%); }
   .top :global(.top__logo) { width: 100%; }
 
   /* ---------- Launch animation (decorative, one-time, CSS only: transform + opacity) ---------- */

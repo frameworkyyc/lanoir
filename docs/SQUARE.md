@@ -39,6 +39,14 @@ Worker name: `lanoir`. Build settings (already in use): build command `npm run b
 deploy command `npx wrangler deploy` on `main`, `npx wrangler preview` on `staging`.
 
 ### A. Staging (Worker Preview, **live catalogue**)
+
+> **A preview needs its own secret.** `wrangler preview` deployments carry the non-secret variables from
+> `wrangler.jsonc` → `previews.vars` but **no secrets**: a preview only has `SQUARE_ACCESS_TOKEN` if one was added to
+> the Preview base config (all previews) or to that preview. You can check what a deployment holds without seeing any
+> value: Cloudflare API `GET /accounts/<id>/workers/workers/lanoir/previews/<preview id>/deployments`, `env` lists binding
+> NAMES and types only. If `SQUARE_ACCESS_TOKEN` is not in that list the shop pages return 503
+> ("The shop is catching its breath") whatever else is configured. After adding the secret, redeploy staging.
+
 Non-secret values are committed in `wrangler.jsonc` → `previews.vars`:
 `SQUARE_ENVIRONMENT=production`, `SQUARE_LOCATION_ID=LE2GKGAWZDBE9`. Staging therefore reads the live catalogue;
 the Preview secret `SQUARE_ACCESS_TOKEN` **must be the production token** (a sandbox token is rejected by production Square).

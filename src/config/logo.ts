@@ -1,51 +1,47 @@
 /**
  * THE ONLY FILE THAT KNOWS HOW THE LOGO ASSETS ARE BUILT.
  *
- * Masters (never modified) live in src/assets/brand/:
- *   logo-original.png  the full script logo (1920×1080 raster, charcoal ground baked in)
- *   logo-icon.png      the LN monogram (1283×1226, opaque on black)
- * `npm run brand-images` generates optimised WebP variants into public/brand/ — static files, so
- * server-rendered pages never need runtime image transformation.
+ * Masters (never modified) live in src/assets/brand/ and were supplied by the owner as black artwork on a
+ * transparent ground (PNG fallbacks of MAIN LOGO.svg / LOGO NO_B.A.W.svg / MONOGRAM.svg):
+ *   logo-main.png       monogram + LA NOIR + BADASS WITCHERY
+ *   logo-monogram.png   the LN monogram
+ * `npm run brand-images` cuts plain rectangles out of them (see scripts/brand-images.mjs) into static WebP files in
+ * public/brand/, so server-rendered pages never need runtime image transformation.
  *
- * When a transparent PNG/SVG master arrives: replace the master, re-run `npm run brand-images`
- * (or point `variants` at the SVG), update the dimensions, set `crop: null` / `blend: false`.
- * Layouts stay untouched because they only use <Logo />.
+ * Which lockup where:
+ *   full   MAIN LOGO, the default. Footer, digital card, any placement with room for the Badass Witchery line.
+ *   short  the lockup without the Badass Witchery line, where the full one would shrink the wording to nothing
+ *          (the site headers). Stand-in cut from MAIN LOGO until LOGO NO_B.A.W.svg is supplied.
+ *   icon   the monogram, only for genuinely compact placements (landing seal, product fallback).
+ *
+ * The artwork is BLACK, so it always sits on a light plate (see Logo.astro) on the site's dark surfaces. It is never
+ * recoloured, redrawn or retyped. When the SVG masters arrive: point `variants` at them (one entry, no widths needed),
+ * keep the `ratio`s, and delete the derivatives step.
  */
 
 export interface LogoVariant { w: number; url: string }
+export interface LogoAsset {
+  variants: LogoVariant[];
+  /** Intrinsic pixel size of the largest variant (sets the aspect ratio, so there is no layout shift). */
+  width: number;
+  height: number;
+  alt: string;
+}
 
-export const logo = {
-  variants: [480, 960, 1440, 1920].map((w) => ({ w, url: `/brand/logo-${w}.webp` })) as LogoVariant[],
-  width: 1920,
-  height: 1080,
-  alt: 'LaNoir — Bad Ass Witchery',
-  /** Ground the raster was designed on (Brand System: Logo Charcoal). */
-  ground: '#343131',
-  /**
-   * Visible window into the source image, in source pixels.
-   * Artwork bounds measured: x 511–1349, y 182–966 (838×784).
-   * Window = artwork + 10% of artwork width (84px) clear space each side.
-   */
-  crop: { x: 427, y: 98, w: 1006, h: 952, sourceW: 1920, sourceH: 1080 } as
-    | { x: number; y: number; w: number; h: number; sourceW: number; sourceH: number }
-    | null,
-  /** Brand System minimum for full artwork on screen. */
-  minWidthPx: 320,
-};
+const make = (name: string, widths: number[], width: number, height: number): LogoAsset => ({
+  variants: widths.map((w) => ({ w, url: `/brand/${name}-${w}.webp` })),
+  width,
+  height,
+  alt: 'LaNoir — Badass Witchery',
+});
 
-/**
- * LN monogram — the icon version of the logo, for SMALL placements only
- * (header, mobile menu, favicon). The full logo stays the master for everything large
- * (footer, packaging, social). Never use both together in one lockup.
- *
- * The supplied file is an opaque PNG on pure black. We never edit it: on dark surfaces it is
- * displayed with `mix-blend-mode: screen`, which makes the black vanish.
- */
-export const logoIcon = {
-  variants: [112, 168, 224, 336].map((w) => ({ w, url: `/brand/logo-icon-${w}.webp` })) as LogoVariant[],
-  width: 1283,
-  height: 1226,
-  alt: 'LaNoir — Bad Ass Witchery',
-  /** True while the asset has a black ground that must be blended away (dark surfaces only). */
-  blend: true,
-};
+export const logos = {
+  full: make('logo-main', [360, 720, 1080, 1260], 1260, 1118),
+  short: make('logo-short', [360, 720, 1080, 1260], 1260, 1013),
+  icon: make('logo-monogram', [112, 224, 448, 672], 672, 467),
+} as const;
+
+export type LogoKind = keyof typeof logos;
+
+/** Brand System minimum for the full lockup on screen. */
+export const FULL_LOGO_MIN_PX = 160;

@@ -3,7 +3,8 @@
  * Shared template for Shop All, collection and category pages (Phase 1: hero +
  * description + grid). Sorting/filtering arrive in Phase 2.
  */
-import type { Collection, Product } from '~/lib/commerce/types';
+import type { Category, Collection, Product } from '~/lib/commerce/types';
+import CategoryBrowse from './CategoryBrowse.astro';
 import BaseLayout from '~/layouts/BaseLayout.astro';
 import Eyebrow from '../brand/Eyebrow.astro';
 import Arc from '../brand/Arc.astro';
@@ -19,11 +20,15 @@ interface Props {
   products: Product[];
   path: string;
   collection?: Collection;
+  /** Square categories to browse above the products (top-level on Shop All, sub-categories on a category page). */
+  browse?: { categories: Category[]; all: Category[]; label: string; heading: string };
+  /** Heading above the product grid when `browse` is shown. */
+  gridHeading?: string;
   variant?: 'pretty-poison' | 'after-dark' | 'mystic-minis' | 'pride' | 'neutral';
   /** 'error' = the catalogue could not be loaded (renders the error state instead of a grid). */
   status?: 'ok' | 'error';
 }
-const { title, heading, eyebrow, intro, products, path, collection, variant = 'neutral', status = 'ok' } = Astro.props;
+const { title, heading, eyebrow, intro, products, path, collection, variant = 'neutral', status = 'ok', browse, gridHeading } = Astro.props;
 const ld = [breadcrumbs([{ name: 'Home', path: '/' }, { name: title, path }], Astro.site)];
 if (collection) ld.push(collectionPage(collection, path, Astro.site) as never);
 ---
@@ -43,8 +48,14 @@ if (collection) ld.push(collectionPage(collection, path, Astro.site) as never);
       {intro && <p class="t-statement-sm lhero__intro">{intro}</p>}
     </div>
   </section>
+  {status !== 'error' && browse && browse.categories.length > 0 && (
+    <section class="container-wide lbrowse" aria-labelledby="lbrowse-title">
+      <h2 id="lbrowse-title" class="t-display-sm lbrowse__title">{browse.heading}</h2>
+      <CategoryBrowse categories={browse.categories} all={browse.all} {products} label={browse.label} showChildren={browse.all.some((c) => !!c.parentId)} />
+    </section>
+  )}
   <section class="container-wide lgrid" aria-labelledby="lgrid-title">
-    <h2 id="lgrid-title" class="visually-hidden">{title} products</h2>
+    <h2 id="lgrid-title" class:list={['lgrid__title', { 'visually-hidden': !gridHeading }]}>{gridHeading ?? `${title} products`}</h2>
     {status === 'error'
       ? <CatalogNotice kind="error" />
       : products.length > 0
@@ -72,6 +83,9 @@ if (collection) ld.push(collectionPage(collection, path, Astro.site) as never);
   .lhero__inner { position: relative; display: grid; gap: var(--space-m); justify-items: start; }
   .lhero__intro { max-width: 32rem; color: color-mix(in srgb, var(--warm-white) 84%, var(--noir)); }
   .lgrid { padding-block: var(--space-xl) 0; }
+  .lgrid__title { font-family: var(--font-display); font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem); line-height: 1; text-transform: uppercase; margin-bottom: var(--space-l); }
+  .lbrowse { padding-block: var(--space-xl) 0; display: grid; gap: var(--space-l); }
+  .lbrowse__title { font-family: var(--font-display); text-transform: uppercase; line-height: 1; }
   @media (min-width: 64rem) { .lhero { padding-block: var(--space-2xl) calc(var(--space-2xl) + 1.5rem); border-radius: 0 0 50% 50% / 0 0 3.5rem 3.5rem; } .lgrid { padding-block-start: var(--space-2xl); } }
   /* The art sits beside the text on wide screens and behind it, quietly, on phones. */
   @media (max-width: 47.99rem) { :global(.sky-on) .lhero__art { opacity: 0.45; } }

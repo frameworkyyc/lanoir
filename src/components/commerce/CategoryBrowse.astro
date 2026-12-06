@@ -1,0 +1,62 @@
+---
+/**
+ * Cards for Square categories. Every name, link, count and picture comes from Square (plus the product photo
+ * fallback inside the same category), so a category added or renamed in Square shows up here on its own.
+ * Sub-categories are listed as links under their parent card.
+ */
+import type { Category, Product } from '~/lib/commerce/types';
+import { childrenOf } from '~/lib/commerce/categories';
+import { withCollectionImage } from '~/lib/collection-image';
+import { variantFor } from '~/config/collections';
+import { collectionUrl } from '~/lib/routes';
+import Picture from '../media/Picture.astro';
+
+interface Props {
+  /** The categories to show as cards. */
+  categories: Category[];
+  /** Every active category, used to list each card's sub-categories. */
+  all: Category[];
+  products: Product[];
+  /** Show sub-category links under each card. */
+  showChildren?: boolean;
+  /** Label for the list, for screen readers. */
+  label: string;
+}
+const { categories, all, products, showChildren = true, label } = Astro.props;
+const items = categories.map((c) => ({ category: withCollectionImage(c, products), children: showChildren ? childrenOf(all, c.id) : [] }));
+---
+<ul class="cb list-reset" role="list" aria-label={label}>
+  {items.map(({ category, children }, i) => (
+    <li class="cb__item">
+      <a class="cb__card" href={collectionUrl(category)}>
+        <Picture media={category.image} ratio="1/1" fit="contain" variant={variantFor(category)} fallbackTitle={category.name} label={`${category.name} — collection photograph`} sizes="(min-width: 64rem) 30vw, (min-width: 48rem) 45vw, 100vw" eager={i < 2} />
+        <span class="cb__meta">
+          <span class="cb__name">{category.name}</span>
+          <span class="cb__count t-label">{category.productCount} {category.productCount === 1 ? 'product' : 'products'}</span>
+        </span>
+      </a>
+      {children.length > 0 && (
+        <ul class="cb__sub list-reset" role="list" aria-label={`${category.name} sub-collections`}>
+          {children.map((child) => <li><a class="cb__chip t-label" href={collectionUrl(child)}>{child.name}</a></li>)}
+        </ul>
+      )}
+    </li>
+  ))}
+</ul>
+<style>
+  .cb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-l) var(--space-s); }
+  .cb__item { display: grid; align-content: start; gap: var(--space-xs); min-width: 0; }
+  .cb__card { display: grid; gap: var(--space-xs); min-width: 0; }
+  .cb__card :global(.media) { transition: transform var(--dur-slow) var(--ease-out); }
+  .cb__card:hover :global(.media) { transform: scale(1.03); }
+  .cb__card { overflow: hidden; }
+  .cb__meta { display: grid; gap: 0.2rem; }
+  .cb__name { font-family: var(--font-display); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; transition: color var(--dur-base); }
+  .cb__card:hover .cb__name, .cb__card:focus-visible .cb__name { color: var(--pink); }
+  .cb__count { color: var(--text-muted); }
+  .cb__sub { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .cb__chip { display: inline-flex; align-items: center; min-height: var(--touch); padding-inline: 0.8rem; border: 1px solid var(--rule-strong); color: var(--text-muted); letter-spacing: 0.06em; text-transform: none; transition: color var(--dur-base), border-color var(--dur-base); }
+  .cb__chip:hover, .cb__chip:focus-visible { color: var(--warm-white); border-color: var(--pink); }
+  @media (min-width: 48rem) { .cb { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl) var(--space-m); } }
+  @media (min-width: 64rem) { .cb { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+</style>

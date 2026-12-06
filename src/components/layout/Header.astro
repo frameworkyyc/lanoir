@@ -1,7 +1,10 @@
 ---
 import { primaryNav } from '~/config/site';
+import type { NavCategory } from '~/lib/commerce/categories';
 import Logo from '../brand/Logo.astro';
 import MobileNav from './MobileNav.astro';
+interface Props { categories?: NavCategory[] }
+const { categories = [] } = Astro.props;
 const current = Astro.url.pathname.replace(/\/$/, '') || '/';
 const isCurrent = (href: string) => current === href || (href !== '/' && current.startsWith(href + '/'));
 ---
@@ -9,15 +12,15 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
 <header class="site-header" data-header>
   <div class="container-wide site-header__inner">
     <a class="site-header__logo" href="/store" aria-label="LaNoir — shop home">
-      <Logo variant="icon" width="var(--seal)" sizes="56px" eager />
+      <Logo variant="short" width="var(--logo-header-w)" eager />
     </a>
 
     <!-- Desktop navigation (≥ lg). Designed separately from the mobile panel. -->
     <nav class="dnav" aria-label="Primary">
       <ul class="list-reset dnav__list" role="list">
         {primaryNav.map((item) => (
-          <li class:list={['dnav__item', { 'has-menu': item.children }]}>
-            {item.children ? (
+          <li class:list={['dnav__item', { 'has-menu': item.menu }]}>
+            {item.menu ? (
               <>
                 <button
                   class="dnav__link t-label"
@@ -31,18 +34,24 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
                 </button>
                 <div class="mega" id="collections-menu" data-menu-panel>
                   <div class="container-wide mega__inner">
-                    <p class="mega__lead t-label">Signature collections</p>
-                    <ul class="list-reset mega__list" role="list">
-                      {item.children.map((c) => (
-                        <li>
-                          <a class="mega__link" href={c.href}>
-                            <span class="mega__index t-label">{c.index}</span>
-                            <span class="mega__name">{c.label}</span>
-                            <span class="mega__note t-label">{c.note}</span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
+                    <p class="mega__lead t-label">Shop by collection</p>
+                    {categories.length > 0 ? (
+                      <ul class="list-reset mega__list" role="list">
+                        {categories.map((c) => (
+                          <li class="mega__col">
+                            <a class="mega__link" href={c.href}><span class="mega__name">{c.name}</span></a>
+                            {c.children.length > 0 && (
+                              <ul class="list-reset mega__sub" role="list">
+                                {c.children.map((child) => <li><a class="mega__sublink" href={child.href}>{child.name}</a></li>)}
+                              </ul>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p class="t-body t-muted">Browse every collection.</p>
+                    )}
+                    <a class="mega__all t-label" href="/collections">All collections <span aria-hidden="true">→</span></a>
                   </div>
                 </div>
               </>
@@ -68,11 +77,11 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
   </div>
 </header>
 
-<MobileNav />
+<MobileNav categories={categories} />
 
 <style>
   .site-header {
-    --seal: 2.75rem;
+    --logo-header-w: 4rem;
     position: sticky;
     top: 0;
     z-index: var(--z-header);
@@ -110,7 +119,7 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
   .dnav { display: none; }
 
   @media (min-width: 64rem) {
-    .site-header { --seal: 3.25rem; }
+    .site-header { --logo-header-w: 4.7rem; }
     .dnav { display: block; flex: 1; margin-left: var(--space-l); }
     .menu-btn { display: none; }
     .site-header__actions { margin-right: -0.5rem; }
@@ -147,15 +156,18 @@ const isCurrent = (href: string) => current === href || (href !== '/' && current
     transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), visibility 0s linear var(--dur-base);
   }
   .mega[data-open] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
-  .mega__inner { display: grid; grid-template-columns: 12rem 1fr; align-items: center; gap: var(--space-l); padding-block: var(--space-l); }
-  .mega__lead { color: var(--text-muted); }
-  .mega__list { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-m); }
-  .mega__link { display: grid; gap: 0.15rem; padding: 0.5rem 0; border-top: var(--border-thin); transition: border-color var(--dur-base); }
+  .mega__inner { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: start; gap: var(--space-l); padding-block: var(--space-l); max-height: calc(100svh - var(--header-h) - var(--announce-h, 2.75rem)); overflow-y: auto; }
+  .mega__lead { color: var(--text-muted); padding-top: 0.75rem; }
+  .mega__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: var(--space-m) var(--space-l); }
+  .mega__link { display: block; padding: 0.55rem 0; border-top: var(--border-thin); transition: border-color var(--dur-base); }
   .mega__link:hover { border-top-color: var(--pink); }
-  .mega__index { color: var(--pink); }
-  .mega__name { font-family: var(--font-display); font-size: 2.5rem; line-height: 1; text-transform: uppercase; transition: color var(--dur-base); }
+  .mega__name { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.02; text-transform: uppercase; text-wrap: balance; transition: color var(--dur-base); }
   .mega__link:hover .mega__name { color: var(--pink); }
-  .mega__note { color: var(--text-muted); font-size: 0.6875rem; }
+  .mega__sub { display: grid; gap: 0; margin-top: 0.15rem; }
+  .mega__sublink { display: inline-flex; align-items: center; min-height: 2rem; font-size: 0.9375rem; color: var(--text-muted); transition: color var(--dur-base); }
+  .mega__sublink:hover { color: var(--warm-white); }
+  .mega__all { align-self: start; margin-top: 0.75rem; color: var(--pink); display: inline-flex; align-items: center; min-height: var(--touch); white-space: nowrap; }
+  .mega__all:hover { color: var(--warm-white); }
 </style>
 
 <script>

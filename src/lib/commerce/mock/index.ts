@@ -1,7 +1,7 @@
 import { assertCheckoutable, parseCartLines, quoteLines } from '../cart.ts';
 import { CommerceError } from '../types.ts';
 import type { CommerceProvider, Product, ProductQuery } from '../types.ts';
-import { collections, products } from './data.ts';
+import { categories, products } from './data.ts';
 
 const byPrice = (p: Product) => Math.min(...p.variants.map((v) => v.price.amount));
 
@@ -12,12 +12,12 @@ const byPrice = (p: Product) => Math.min(...p.variants.map((v) => v.price.amount
 export const mockProvider: CommerceProvider = {
   name: 'mock',
 
-  async getCollections(kind) {
-    return collections.filter((c) => !kind || c.kind === kind).sort((a, b) => a.order - b.order);
+  async getCategories() {
+    return [...categories].sort((a, b) => a.order - b.order);
   },
 
-  async getCollection(slug) {
-    return collections.find((c) => c.slug === slug);
+  async getCategory(idOrSlug) {
+    return categories.find((c) => c.id === idOrSlug || c.slug === idOrSlug);
   },
 
   async getProducts(query: ProductQuery = {}) {

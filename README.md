@@ -50,7 +50,8 @@ build time; `wrangler.jsonc` holds only the name, `keep_vars`, and the `previews
 
 ```
 src/
-  config/        site.ts (nav, announcement flag, TODO business info), logo.ts (logo asset + crop)
+  config/        site.ts (static nav, announcement flag, TODO business info), logo.ts (logo assets), collections.ts (taglines),
+                 featured-collections.ts, legacy-routes.ts (old URLs → Square categories), about.ts (About copy)
   styles/        tokens.css → fonts → base → typography → utilities → motion
   lib/commerce/  types.ts (provider-neutral), cart.ts (validation), square/ (Square adapter), mock/ (local design only)
   components/
@@ -70,10 +71,12 @@ src/
 - **Temporary content is flagged in source:** `MOCK DATA` banner in `lib/commerce/mock/data.ts`,
   `PLACEHOLDER:` comments + `data-placeholder` attributes on image placeholders, `TODO(client)` for
   missing business information. Nothing developer-facing is shown to visitors.
-- **Logo:** always `<Logo />`. Swap assets in `config/logo.ts` only.
-  `variant="full"` (master artwork, ≥320px: footer, large placements) vs `variant="icon"` (LN monogram:
-  header, mobile menu, favicon). The icon is an opaque PNG on black, so it is only for dark surfaces
-  (shown with `mix-blend-mode: screen`; no `backdrop-filter` on its ancestors). Never combine both in one lockup.
+- **Logo:** always `<Logo />`. Swap assets in `config/logo.ts` only (masters in `src/assets/brand/`, derivatives via
+  `npm run brand-images`). `variant="full"` = MAIN LOGO with Badass Witchery (default: footer, card), `variant="short"` =
+  the lockup without the Badass Witchery line (headers, where the wording would shrink to nothing), `variant="icon"` = the
+  monogram (genuinely compact placements: landing seal, product fallback). The supplied artwork is BLACK, so on the site's
+  dark surfaces it always sits on a Warm White plate; it is never recoloured, redrawn or retyped. Never combine two
+  variants in one lockup. See `docs/CATALOGUE.md` for the open asset question (SVGs not yet supplied).
 - **Replacing a placeholder with a photo:** give the media `src` (imported image or remote URL); no layout change.
 - **Announcement bar:** `siteConfig.announcement.enabled` in `config/site.ts`.
 - Breakpoints (mobile-first): 40rem / 48rem / 64rem / 80rem. Desktop nav starts at 64rem.

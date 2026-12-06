@@ -55,6 +55,9 @@ export function quoteLines(lines: CartLineInput[], products: Product[]): CartQuo
   for (const product of products) for (const variant of product.variants) index.set(variant.id, { product, variant });
 
   const currency = lines.map((l) => index.get(l.variantId)?.variant.price.currency).find(Boolean) ?? 'USD';
+  // Units of a variant are shared by EVERY cart line of it (e.g. the same candle with two different modifier choices),
+  // so stock is allocated to lines in cart order: later lines only get what the earlier ones left.
+  const taken = new Map<string, number>();
   const quoted: QuotedLine[] = lines.map((line) => {
     const hit = index.get(line.variantId);
     if (!hit) {
@@ -66,7 +69,9 @@ export function quoteLines(lines: CartLineInput[], products: Product[]): CartQuo
     }
     const { product, variant } = hit;
     const stockCap = variant.inventory?.tracked ? (variant.inventory.quantity ?? 0) : Infinity;
-    const maxQuantity = variant.available ? Math.min(CART_LIMITS.maxQuantityPerLine, stockCap) : 0;
+    const alreadyTaken = taken.get(variant.id) ?? 0;
+    const maxQuantity = variant.available ? Math.max(0, Math.min(CART_LIMITS.maxQuantityPerLine, stockCap - alreadyTaken)) : 0;
+    taken.set(variant.id, alreadyTaken + line.quantity);
 
     const selectedIds = new Set(line.modifierIds ?? []);
     const selectedModifiers = product.modifierGroups.flatMap((group) => group.choices.filter((choice) => selectedIds.has(choice.id)));

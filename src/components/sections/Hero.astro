@@ -6,7 +6,7 @@ import Picture from '../media/Picture.astro';
 import type { Media } from '~/lib/commerce/types';
 
 interface Props {
-  /** TODO(client): hero photograph. Omit `src` to use the neutral placeholder. */
+  /** Hero photograph (a Square-flagged product or featured-collection artwork). Omit `src` to use the neutral placeholder. */
   image?: Media;
 }
 const { image } = Astro.props;
@@ -23,12 +23,11 @@ const { image } = Astro.props;
     <div class="hero__copy">
       <Eyebrow>LaNoir / Bad Ass Witchery</Eyebrow>
 
+      <!-- Headline under test on staging: "Made Without Permission." Flagged for Cindy's sign-off before production. -->
       <h1 id="hero-title" class="hero__title t-hero">
-        <span class="hero__line">Wear your</span>
-        <span class="hero__line hero__line--accent">Power.</span>
+        <span class="hero__line">Made without</span>
+        <span class="hero__line hero__line--accent">Permission.</span>
       </h1>
-
-      <p class="hero__sub t-statement">Not their expectations.</p>
 
       <div class="hero__cta">
         <a class="btn" href="/collections">Shop the collections <span class="btn__arrow" aria-hidden="true">→</span></a>
@@ -73,8 +72,7 @@ const { image } = Astro.props;
   .hero__line { display: block; }
   .hero__line--accent { color: var(--pink); }
 
-  .hero__sub { color: var(--warm-white); margin-top: var(--space-2xs); }
-  .hero__cta { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-s); }
+  .hero__cta { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-m); }
   .hero__cta .btn { flex: 1 1 13rem; }
 
   /* Mobile crop: image bleeds off the right edge and is offset left — asymmetry without clutter */

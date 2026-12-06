@@ -30,6 +30,8 @@ export interface SquareItemData {
   description_plaintext?: string;
   is_archived?: boolean;
   product_type?: string;
+  /** Square Online visibility: HIDDEN / UNAVAILABLE items are not shown on the website. */
+  ecom_visibility?: string;
   category_id?: string;
   categories?: { id?: string; ordinal?: number }[];
   image_ids?: string[];
@@ -43,6 +45,9 @@ export interface SquareItemData {
 export interface SquareItemModifierListInfo {
   modifier_list_id?: string;
   enabled?: boolean;
+  /** Staff-only list (POS): never shown to online customers and never required of them. */
+  hidden_from_customer?: boolean;
+  hidden_from_customer_override?: 'YES' | 'NO' | 'NOT_SET' | string;
   ordinal?: number;
   min_selected_modifiers?: number;
   max_selected_modifiers?: number;
@@ -76,6 +81,17 @@ export interface SquareModifierData {
   location_overrides?: { location_id?: string; price_money?: SquareMoney; sold_out?: boolean }[];
 }
 
+export interface SquareCategoryData {
+  name?: string;
+  image_ids?: string[];
+  category_type?: string;
+  /** Square's own parent link; top-level categories carry only the `ordinal`. */
+  parent_category?: { id?: string; ordinal?: number };
+  is_top_level?: boolean;
+  online_visibility?: boolean;
+  location_overrides?: { location_id?: string; ordinal?: number }[];
+}
+
 export interface SquareCatalogObject {
   type: string;
   id: string;
@@ -87,7 +103,7 @@ export interface SquareCatalogObject {
   absent_at_location_ids?: string[];
   item_data?: SquareItemData;
   item_variation_data?: SquareItemVariationData;
-  category_data?: { name?: string };
+  category_data?: SquareCategoryData;
   image_data?: { url?: string; caption?: string; name?: string };
   item_option_data?: { name?: string; display_name?: string; values?: SquareCatalogObject[] };
   item_option_value_data?: { item_option_id?: string; name?: string; color?: string; ordinal?: number };

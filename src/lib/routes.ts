@@ -1,9 +1,9 @@
-import type { Collection } from './commerce/types.ts';
+import { categoryUrl } from './commerce/categories.ts';
+import type { Category } from './commerce/types.ts';
 
-/** Where each collection lives. Categories get their own top-level routes. */
-export function collectionUrl(c: Pick<Collection, 'slug' | 'kind'>): string {
-  if (c.kind === 'category') return `/${c.slug}`;
-  return `/collections/${c.slug}`;
+/** Every Square category (any depth) lives at /collections/<slug>. */
+export function collectionUrl(c: Pick<Category, 'slug'>): string {
+  return categoryUrl(c);
 }
 
 export const productUrl = (slug: string) => `/products/${slug}`;

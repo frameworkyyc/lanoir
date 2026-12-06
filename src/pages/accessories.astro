@@ -1,12 +1,12 @@
 ---
-import ListingPage from '~/components/commerce/ListingPage.astro';
 import { commerce } from '~/lib/commerce';
-import { markUnavailable, settle } from '~/lib/catalog-result';
+import { resolveLegacy } from '~/config/legacy-routes';
+import { settle } from '~/lib/catalog-result';
 
-export const prerender = false; // live Square data
+export const prerender = false;
 
-const collection = (await commerce.getCollection('accessories'))!;
-const result = await settle(commerce.getProducts({ collection: 'accessories' }));
-if (!result.ok) markUnavailable(Astro);
+// "Accessories / Jewelry" is no longer a hardcoded page: the category now comes from Square.
+// The old URL stays valid by redirecting to the Square category that replaced it.
+const result = await settle(commerce.getCategories());
+return Astro.redirect(resolveLegacy('accessories', result.ok ? result.data : []) ?? '/shop', 301);
 ---
-<ListingPage title="Accessories / Jewelry" heading={['Accessories', '/ jewelry.']} eyebrow="Supporting range" intro={collection.description} products={result.ok ? result.data : []} status={result.ok ? 'ok' : 'error'} path="/accessories" {collection} />

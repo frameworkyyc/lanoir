@@ -242,8 +242,8 @@ const firstRequiredModifier = product.modifierGroups.find((group) =>
         btn.disabled = false;
         const modifierAmount = data.modifierGroups.flatMap((group) => group.choices).filter((choice) => selectedModifiers.has(choice.id)).reduce((sum, choice) => sum + choice.amount, 0);
         priceEl.textContent = formatAmount(v.amount + modifierAmount, v.currency);
-        const ids = modifierIds();
-        const inCart = cart.lines().find((l) => l.variantId === v.id && JSON.stringify(l.modifierIds ?? []) === JSON.stringify(ids))?.quantity ?? 0;
+        // Stock is shared by every cart line of this variant (whatever modifier choices they carry).
+        const inCart = cart.lines().filter((l) => l.variantId === v.id).reduce((n, l) => n + l.quantity, 0);
         const room = Math.max(v.max - inCart, 0);
         if (room === 0) { btn.disabled = true; label.textContent = 'Max in cart'; note.textContent = `You have the most available (${v.max}) in your cart.`; qty = 1; }
         else {

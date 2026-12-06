@@ -12,7 +12,7 @@ const { collection, product, image } = Astro.props;
 <!-- Immersive break: one collection, big image, minimal copy. -->
 <section class="feature" aria-labelledby="feature-title">
   <div class="feature__bg">
-    <!-- PLACEHOLDER: After Dark full-bleed hero photograph. Dark, low-key, seductive and restrained. Safe area: keep subject on the right on desktop, upper half on mobile. -->
+    <!-- After Dark full-bleed photograph (Square category artwork). Safe area: keep subject on the right on desktop, upper half on mobile. -->
     <Picture media={image ?? collection.image} ratio="3/4" variant="after-dark" label="AFTER DARK — immersive full-bleed photograph (mobile 3:4, desktop 21:9 crop)" sizes="100vw" widths={[480, 800, 1200, 1800, 2400]} class="feature__pic" />
   </div>
   <div class="feature__scrim" aria-hidden="true"></div>

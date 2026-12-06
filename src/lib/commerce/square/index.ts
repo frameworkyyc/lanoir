@@ -3,10 +3,11 @@
  * Config is resolved lazily so prerendering static pages (which never call Square)
  * works without credentials.
  */
-import { collections as editorialCollections, FEATURED_CATEGORY } from '../../../config/collections.ts';
+import { FEATURED_CATEGORY } from '../../../config/collections.ts';
+import { findCategory, sortForCategory } from '../categories.ts';
 import { assertCheckoutable, parseCartLines, quoteLines } from '../cart.ts';
 import type { CommerceProvider, Product, ProductQuery } from '../types.ts';
-import { loadProducts } from './catalog.ts';
+import { loadCatalog } from './catalog.ts';
 import { buildPaymentLinkRequest, createPaymentLink } from './checkout.ts';
 import type { FetchLike } from './client.ts';
 import type { SquareConfig } from './config.ts';
@@ -21,28 +22,32 @@ export interface SquareProviderDeps {
 const price = (p: Product) => Math.min(...p.variants.map((v) => v.price.amount));
 
 export function createSquareProvider(deps: SquareProviderDeps): CommerceProvider {
-  const mapOptions = { collections: editorialCollections, featuredCategory: FEATURED_CATEGORY };
-  const products = (fresh = false) =>
-    loadProducts(deps.getConfig(), { fetchImpl: deps.fetchImpl, mapOptions, fresh, now: deps.now });
+  const mapOptions = { featuredCategory: FEATURED_CATEGORY };
+  const catalog = (fresh = false) =>
+    loadCatalog(deps.getConfig(), { fetchImpl: deps.fetchImpl, mapOptions, fresh, now: deps.now });
+  const products = async (fresh = false) => (await catalog(fresh)).products;
 
   return {
     name: 'square',
 
-    // Editorial: no Square call, so collection pages/prerendering never need credentials.
-    async getCollections(kind) {
-      return editorialCollections.filter((c) => !kind || c.kind === kind).sort((a, b) => a.order - b.order);
+    // Square is the source of truth: names, hierarchy, order and artwork all come from the catalogue.
+    async getCategories() {
+      return (await catalog()).categories;
     },
-    async getCollection(slug) {
-      return editorialCollections.find((c) => c.slug === slug);
+    async getCategory(idOrSlug) {
+      return findCategory((await catalog()).categories, idOrSlug);
     },
 
     async getProducts(query: ProductQuery = {}) {
-      let list = (await products()).filter((p) => {
+      const snapshot = await catalog();
+      let list = snapshot.products.filter((p) => {
         if (query.collection && !p.collections.includes(query.collection)) return false;
         if (query.featured && !p.featured) return false;
         if (query.excludeSlug && p.slug === query.excludeSlug) return false;
         return true;
       });
+      const category = query.collection ? snapshot.categories.find((c) => c.slug === query.collection) : undefined;
+      if (category && !query.sort) list = sortForCategory(list, category.id);
       switch (query.sort) {
         case 'price-asc': list = [...list].sort((a, b) => price(a) - price(b)); break;
         case 'price-desc': list = [...list].sort((a, b) => price(b) - price(a)); break;

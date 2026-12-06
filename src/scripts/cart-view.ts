@@ -19,7 +19,7 @@ const ISSUE_TEXT: Record<string, (l: QuotedLine) => string> = {
   'sold-out': () => 'Sold out.',
   unavailable: () => 'Not available to buy online.',
   'invalid-modifiers': () => 'These options are no longer available.',
-  'insufficient-stock': (l) => (l.issue?.code === 'insufficient-stock' ? `Only ${l.issue.available} available.` : ''),
+  'insufficient-stock': (l) => (l.issue?.code === 'insufficient-stock' ? (l.issue.available > 0 ? `Only ${l.issue.available} available.` : 'No more available: the rest are in your cart.') : ''),
 };
 
 export function mountCartView(root: HTMLElement) {

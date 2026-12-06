@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { collections, FEATURED_CATEGORY } from '../src/config/collections.ts';
+import { FEATURED_CATEGORY } from '../src/config/collections.ts';
 import { assertCheckoutable, CART_LIMITS, parseCartLines, parseCheckoutRequest, quoteLines } from '../src/lib/commerce/cart.ts';
 import { mapCatalog } from '../src/lib/commerce/square/mapper.ts';
 import { CommerceError } from '../src/lib/commerce/types.ts';
 import { catalogObjects, inventoryCounts, LOCATION } from './fixtures/square.ts';
 
 const counts = new Map(inventoryCounts.filter((c) => c.location_id === LOCATION).map((c) => [c.catalog_object_id!, Number(c.quantity)]));
-const products = mapCatalog(catalogObjects, counts, { locationId: LOCATION, collections, featuredCategory: FEATURED_CATEGORY });
+const products = mapCatalog(catalogObjects, counts, { locationId: LOCATION, featuredCategory: FEATURED_CATEGORY });
 
 const throwsCode = (fn: () => unknown, code: string) =>
   assert.throws(fn, (e: unknown) => e instanceof CommerceError && e.code === code, `expected ${code}`);
@@ -119,5 +119,43 @@ describe('checkout gate', () => {
     const q = quoteLines([{ variantId: 'VAR_BOX', quantity: 1 }], products);
     assertCheckoutable(q, 6500); // same → fine
     throwsCode(() => assertCheckoutable(q, 6000), 'price_changed');
+  });
+});
+
+describe('multi-item carts (Cindy: "allow multiple items in the cart")', () => {
+  const total = (cents: number) => ({ amount: cents, currency: 'CAD' });
+
+  it('quotes two DIFFERENT products in one cart, each priced by the server, and allows checkout', () => {
+    const q = quoteLines([{ variantId: 'VAR_BOX', quantity: 1 }, { variantId: 'VAR_CANDLE', quantity: 2 }], products);
+    assert.equal(q.lines.length, 2);
+    assert.ok(q.lines.every((l) => !l.issue));
+    assert.deepEqual(q.subtotal, total(6500 + 2 * 3800));
+    assert.equal(q.canCheckout, true);
+  });
+
+  it('allows two units of one variant when stock allows, and flags the third beyond stock', () => {
+    assert.equal(quoteLines([{ variantId: 'VAR_BOX', quantity: 2 }], products).canCheckout, true);
+    const over = quoteLines([{ variantId: 'VAR_BOX', quantity: 6 }], products); // 5 in stock
+    assert.deepEqual(over.lines[0].issue, { code: 'insufficient-stock', available: 5 });
+  });
+
+  it('stock is shared by every cart line of one variant (different modifier choices cannot oversell it)', () => {
+    // The Mini Skull Charm (Small) takes a colour modifier. Give it 3 in stock: 2 black + 2 pink is 4 > 3.
+    const stocked = structuredClone(products);
+    const small = stocked.flatMap((p) => p.variants).find((v) => v.id === 'VAR_CHARM_S')!;
+    small.inventory = { tracked: true, quantity: 3 };
+    const q = quoteLines([
+      { variantId: 'VAR_CHARM_S', modifierIds: ['MOD_BLACK'], quantity: 2 },
+      { variantId: 'VAR_CHARM_S', modifierIds: ['MOD_PINK'], quantity: 2 },
+    ], stocked);
+    assert.equal(q.lines[0].issue, undefined, 'the first line keeps what it asked for');
+    assert.deepEqual(q.lines[1].issue, { code: 'insufficient-stock', available: 1 });
+    assert.equal(q.canCheckout, false);
+    // within stock, both colours of the same variant are fine
+    const ok = quoteLines([
+      { variantId: 'VAR_CHARM_S', modifierIds: ['MOD_BLACK'], quantity: 2 },
+      { variantId: 'VAR_CHARM_S', modifierIds: ['MOD_PINK'], quantity: 1 },
+    ], stocked);
+    assert.equal(ok.canCheckout, true);
   });
 });

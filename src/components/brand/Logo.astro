@@ -1,98 +1,58 @@
 ---
 /**
- * The official LaNoir logo. Never retype or redraw it — always use this.
- * How the asset is built lives in ~/config/logo.ts so it can be swapped for a
- * transparent PNG/SVG without touching any layout.
+ * The official LaNoir logo. Never retype or redraw it: always use this.
+ * How the assets are built lives in ~/config/logo.ts, so they can be swapped for SVGs without touching a layout.
+ *
+ * The supplied artwork is black, so on the site's dark surfaces it sits on a light plate (Warm White). The artwork
+ * itself is untouched; only what surrounds it changes.
  *
  * Props
- *  - variant: `full` (master artwork, large placements, >=320px) or `icon` (LN monogram,
- *            small placements such as header, menu, favicon).
- *  - width: any CSS length.
- *  - plate: draw the approved Logo Charcoal ground (required for the raster).
+ *  - variant: `full` (MAIN LOGO with Badass Witchery: the default), `short` (same lockup without the Badass Witchery
+ *            line, for headers) or `icon` (the monogram, genuinely compact placements only).
+ *  - width: the OUTER width of the plate, any CSS length. (Plate + padding; the artwork is slightly narrower.)
+ *  - plate: draw the light plate. Turn off only on a surface that is already light.
  *  - eager: for above-the-fold use.
  */
-import { logo, logoIcon, type LogoVariant } from '~/config/logo';
-
-const srcset = (v: LogoVariant[]) => v.map((x) => `${x.url} ${x.w}w`).join(', ');
-const pick = (v: LogoVariant[], i = 1) => v[Math.min(i, v.length - 1)].url;
+import { logos, type LogoKind } from '~/config/logo';
 
 interface Props {
-  /** `full` = master artwork (large placements). `icon` = LN monogram (header, menu, small). */
-  variant?: 'full' | 'icon';
+  variant?: 'full' | 'short' | 'icon';
   width?: string;
   plate?: boolean;
   eager?: boolean;
-  /** `sizes` hint; defaults to the width. Must be an absolute length or viewport unit. */
+  /** `sizes` hint for the artwork; defaults to ~92% of the plate width. */
   sizes?: string;
   class?: string;
 }
-const { variant = 'full', width = '20rem', plate = true, eager = false, sizes, class: className } = Astro.props;
-
-const c = logo.crop;
-// The cropped <img> renders wider than its container, so scale the `sizes` hint to match.
-const base = sizes ?? `min(${width}, 100vw)`;
-const imgSizes = c ? `calc(${base} * ${(c.sourceW / c.w).toFixed(3)})` : base;
-const style = [
-  `--logo-w:${width}`,
-  `--logo-ground:${logo.ground}`,
-  c ? `--logo-ratio:${c.w}/${c.h}` : '',
-  c ? `--logo-img-w:${(c.sourceW / c.w) * 100}%` : '',
-  c ? `--logo-img-x:${(-c.x / c.w) * 100}%` : '',
-  c ? `--logo-img-y:${(-c.y / c.w) * 100}%` : '',
-].join(';');
+const { variant = 'full', width = '16rem', plate = true, eager = false, sizes, class: className } = Astro.props;
+const asset = logos[variant as LogoKind];
+const srcset = asset.variants.map((x) => `${x.url} ${x.w}w`).join(', ');
+const src = asset.variants[Math.min(2, asset.variants.length - 1)].url;
 ---
 
-{variant === 'icon' ? (
-  <img
-    class:list={['logo-icon', { 'logo-icon--blend': logoIcon.blend }, className]}
-    src={pick(logoIcon.variants)}
-    srcset={srcset(logoIcon.variants)}
-    sizes={sizes ?? width}
-    alt={logoIcon.alt}
-    width={logoIcon.width}
-    height={logoIcon.height}
-    style={`--logo-icon-w:${width}`}
-    loading={eager ? 'eager' : 'lazy'}
-    fetchpriority={eager ? 'high' : 'auto'}
-    decoding="async"
-  />
-) : (
-<span class:list={['logo', { 'logo--plate': plate, 'logo--cropped': !!c }, className]} style={style}>
+<span
+  class:list={['logo', `logo--${variant}`, { 'logo--plate': plate }, className]}
+  style={`--logo-w:${width}`}
+>
   <img
     class="logo__img"
-    src={pick(logo.variants, 2)}
-    srcset={srcset(logo.variants)}
-    sizes={imgSizes}
-    alt={logo.alt}
-    width={logo.width}
-    height={logo.height}
+    {src}
+    {srcset}
+    sizes={sizes ?? `min(calc(${width} * 0.92), 100vw)`}
+    alt={asset.alt}
+    width={asset.width}
+    height={asset.height}
     loading={eager ? 'eager' : 'lazy'}
     fetchpriority={eager ? 'high' : 'auto'}
     decoding="async"
   />
 </span>
-)}
 
 <style>
-  .logo-icon { display: block; width: var(--logo-icon-w); max-width: 100%; height: auto; }
-  /* The supplied icon has a black ground; on dark surfaces `screen` makes black transparent. */
-  .logo-icon--blend { mix-blend-mode: screen; }
-  .logo {
-    display: block;
-    width: var(--logo-w);
-    max-width: 100%;
-    line-height: 0;
-    overflow: hidden;
-  }
-  .logo--plate { background: var(--logo-ground); }
-  .logo--cropped { aspect-ratio: var(--logo-ratio); position: relative; }
-  .logo__img { width: 100%; height: auto; }
-  .logo--cropped .logo__img {
-    position: absolute;
-    max-width: none;
-    width: var(--logo-img-w);
-    left: var(--logo-img-x);
-    /* percentage margins/offsets resolve against width, hence --logo-img-y is width-based */
-    top: var(--logo-img-y);
-  }
+  .logo { display: block; width: var(--logo-w); max-width: 100%; box-sizing: border-box; line-height: 0; }
+  .logo__img { display: block; width: 100%; height: auto; }
+  /* The plate: Warm White around black artwork. Square-cornered like the site's buttons; the monogram gets a round seal. */
+  .logo--plate { background: var(--warm-white); padding: 4%; }
+  .logo--icon.logo--plate { border-radius: 50%; aspect-ratio: 1; display: grid; place-items: center; padding: 0; }
+  .logo--icon.logo--plate .logo__img { width: 70%; }
 </style>

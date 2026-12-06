@@ -2,12 +2,14 @@
 /**
  * Mobile navigation — a full-screen modal <dialog>. The platform gives us
  * focus trapping, Esc to close, inert background and top-layer stacking with
- * no JS library. Designed for thumbs: big type, 3 signature collections first.
+ * no JS library. Designed for thumbs: big type. Collections come live from Square's category tree.
  */
 import { primaryNav } from '~/config/site';
+import type { NavCategory } from '~/lib/commerce/categories';
 import Logo from '../brand/Logo.astro';
-const collections = primaryNav.find((i) => i.children)!;
-const others = primaryNav.filter((i) => !i.children);
+interface Props { categories?: NavCategory[] }
+const { categories = [] } = Astro.props;
+const others = primaryNav.filter((i) => !i.menu);
 const shopAll = others.find((i) => i.href === '/shop')!;
 const rest = others.filter((i) => i.href !== '/shop');
 ---
@@ -15,7 +17,7 @@ const rest = others.filter((i) => i.href !== '/shop');
 <dialog id="mobile-nav" class="mnav" aria-label="Menu" data-mobile-nav>
   <div class="mnav__panel">
     <div class="mnav__top">
-      <a class="mnav__brand" href="/store" aria-label="LaNoir — shop home"><Logo variant="icon" width="2.75rem" sizes="44px" /></a>
+      <a class="mnav__brand" href="/store" aria-label="LaNoir — shop home"><Logo variant="short" width="4rem" /></a>
       <form method="dialog">
         <button class="mnav__close" aria-label="Close menu" autofocus>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 5l14 14M19 5L5 19" /></svg>
@@ -30,14 +32,19 @@ const rest = others.filter((i) => i.href !== '/shop');
 
       <p class="mnav__group t-label">Collections</p>
       <ul class="list-reset" role="list">
-        {collections.children!.map((c) => (
-          <li>
+        {categories.map((c) => (
+          <li class="mnav__item">
             <a class="mnav__collection" href={c.href}>
-              <span class="mnav__index t-label">{c.index}</span>
-              <span class="mnav__cname">{c.label}</span>
+              <span class="mnav__cname">{c.name}</span>
             </a>
+            {c.children.length > 0 && (
+              <ul class="list-reset mnav__sub" role="list">
+                {c.children.map((child) => <li><a class="mnav__sublink t-label" href={child.href}>{child.name}</a></li>)}
+              </ul>
+            )}
           </li>
         ))}
+        <li><a class="mnav__collection mnav__collection--all" href="/collections"><span class="mnav__cname">All collections</span><span aria-hidden="true">→</span></a></li>
       </ul>
 
       <ul class="list-reset mnav__rest" role="list">
@@ -89,8 +96,13 @@ const rest = others.filter((i) => i.href !== '/shop');
     display: flex; align-items: baseline; gap: 1rem;
     min-height: 4.25rem; padding-block: 0.5rem; border-bottom: var(--border-thin);
   }
-  .mnav__index { color: var(--pink); min-width: 1.75rem; }
-  .mnav__cname { font-family: var(--font-display); font-size: clamp(3rem, 15vw, 4.25rem); line-height: 0.95; text-transform: uppercase; }
+  .mnav__cname { font-family: var(--font-display); font-size: clamp(2.25rem, 11vw, 3.25rem); line-height: 0.98; text-transform: uppercase; text-wrap: balance; }
+  .mnav__collection { justify-content: space-between; align-items: center; min-height: 3.5rem; border-bottom: 0; }
+  .mnav__item { border-bottom: var(--border-thin); padding-bottom: 0.4rem; }
+  .mnav__sub { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; padding-bottom: 0.4rem; }
+  .mnav__sublink { display: inline-flex; align-items: center; min-height: var(--touch); padding-inline: 0.7rem; border: 1px solid var(--rule-strong); color: var(--text-muted); transition: color var(--dur-base), border-color var(--dur-base); }
+  .mnav__sublink:hover { color: var(--warm-white); border-color: var(--pink); }
+  .mnav__collection--all { border-bottom: var(--border-thin); color: var(--pink); }
   .mnav__rest { margin-top: var(--space-m); }
   .mnav__link--accent { color: var(--pink); }
   .mnav__link { display: flex; align-items: center; min-height: 3.25rem; font-size: 1.0625rem; font-weight: 500; letter-spacing: 0.02em; }

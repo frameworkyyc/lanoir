@@ -1,28 +1,43 @@
 ---
 import ListingPage from '~/components/commerce/ListingPage.astro';
 import { commerce } from '~/lib/commerce';
+import { ancestorsOf, childrenOf, findCategory } from '~/lib/commerce/categories';
 import { markUnavailable, settle } from '~/lib/catalog-result';
+import { variantFor, withCopy } from '~/config/collections';
+import { resolveLegacy } from '~/config/legacy-routes';
 
 export const prerender = false; // live Square data
 
-// Collections are editorial (known at build time); only their products are live.
-const collection = await commerce.getCollection(Astro.params.slug ?? '');
-if (!collection || collection.kind === 'category') return new Response(null, { status: 404 }); // Astro renders src/pages/404.astro
-
-const result = await settle(commerce.getProducts({ collection: collection.slug }));
+// Every Square category (any depth) lives here. Name, hierarchy, order and membership come from Square.
+const slug = Astro.params.slug ?? '';
+const result = await settle(Promise.all([commerce.getCategories(), commerce.getProducts({ collection: slug })]));
 if (!result.ok) markUnavailable(Astro);
 
-const heading = collection.name.split(' ');
-const variant = (['pretty-poison', 'after-dark', 'mystic-minis'] as const).find((v) => v === collection.slug) ?? (collection.slug === 'pride-exclusive' ? 'pride' : 'neutral');
+const [categories, products] = result.ok ? result.data : [[], []];
+const found = findCategory(categories, slug);
+if (result.ok && !found) {
+  // An old public URL (e.g. /collections/frost-flare) keeps working: send it to where it lives now.
+  const moved = resolveLegacy(slug, categories);
+  if (moved) return Astro.redirect(moved + Astro.url.search, 301);
+  return new Response(null, { status: 404 }); // Astro renders src/pages/404.astro
+}
+
+const category = found ?? { id: slug, slug, name: slug.replace(/-/g, ' '), order: 0, productCount: 0 };
+const collection = withCopy(category);
+const parent = ancestorsOf(categories, category.id)[0];
+const children = childrenOf(categories, category.id);
+const [first, ...rest] = collection.name.split(' ');
 ---
 <ListingPage
   title={collection.name}
-  heading={[heading[0], heading.slice(1).join(' ') || undefined]}
-  eyebrow={collection.kind === 'signature' ? `0${collection.order} / Signature collection` : collection.kind === 'exclusive' ? 'Exclusive' : 'Collection'}
+  heading={[first, rest.join(' ') || undefined]}
+  eyebrow={parent ? parent.name : 'Collection'}
   intro={[collection.tagline, collection.description].filter(Boolean).join(' ')}
-  products={result.ok ? result.data : []}
+  {products}
   status={result.ok ? 'ok' : 'error'}
   path={`/collections/${collection.slug}`}
   {collection}
-  {variant}
+  variant={variantFor(collection)}
+  browse={children.length > 0 ? { categories: children, all: categories, label: `${collection.name} sub-collections`, heading: `Explore ${collection.name}` } : undefined}
+  gridHeading={children.length > 0 ? `All ${collection.name}` : undefined}
 />

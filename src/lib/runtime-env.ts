@@ -11,6 +11,8 @@ export interface RuntimeEnv extends RawSquareEnv {
   COMMERCE_PROVIDER?: string;
   /** The digital card's permanent public URL (QR, Share, vCard, canonical, Open Graph). Optional: defaults to card.publicUrl. */
   CARD_PUBLIC_URL?: string;
+  /** Comma-separated Square category names/ids shown as Featured collections, in order (see config/featured-collections.ts). */
+  FEATURED_COLLECTIONS?: string;
 }
 
 export const runtimeEnv = (): RuntimeEnv => env as unknown as RuntimeEnv;
