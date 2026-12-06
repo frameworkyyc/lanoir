@@ -77,11 +77,13 @@ Most Square variations currently hold **1** in stock, which is why a second unit
 
 ## Logos
 
-Supplied as black artwork on transparent (PNG fallbacks of `MAIN LOGO.svg`, `LOGO NO_B.A.W.svg`, `MONOGRAM.svg`; the
-SVGs themselves were not provided). Main = `logo-main.png`, monogram = `logo-monogram.png` in `src/assets/brand/`.
-The **short** lockup (no Badass Witchery line) is a plain rectangular crop of MAIN LOGO until `LOGO NO_B.A.W.svg`
-arrives. Black artwork sits on a Warm White plate on dark surfaces. Favicons, the Apple touch icon and the default
-Open Graph image (`public/`) still carry the previous mark and need replacing from the approved artwork.
+The owner's original SVGs are used as supplied (from `LaNoir_SVG_Assets.txt`, each SHA-256 verified): `MAIN LOGO.svg`,
+`LOGO NO_B.A.W.svg`, `MONOGRAM.svg`. The originals live in `src/assets/brand/`; byte-identical copies are served from
+`public/brand/` (`logo-main.svg`, `logo-short.svg`, `logo-monogram.svg`). Each is a 1500×1500 canvas, so the `<Logo />`
+component shows only the artwork's window with CSS (`crop` in `src/config/logo.ts`); the files are never edited.
+Full lockup in the footer and digital card, the shorter lockup in the site headers, the monogram on the landing seal and
+the product fallback. The artwork is black, so it sits on a Warm White plate on dark surfaces. Favicons, the Apple touch
+icon and the default Open Graph image (`public/`) still carry the previous mark and need replacing from the approved artwork.
 
 ## Diagnostics
 

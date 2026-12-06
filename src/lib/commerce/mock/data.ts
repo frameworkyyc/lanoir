@@ -71,8 +71,8 @@ const rawProducts: RawProduct[] = [
     modifierGroups: [{
       id: 'mock-colour-list', name: 'Colour', minSelected: 1, maxSelected: 1, images: [],
       choices: [
-        { id: 'mock-colour-black', name: 'Black', price: { amount: 0, currency: CURRENCY }, image: { src: '/brand/logo-monogram-224.webp', alt: 'Black option' } },
-        { id: 'mock-colour-pink', name: 'Pink', price: { amount: 200, currency: CURRENCY }, image: { src: '/brand/logo-monogram-448.webp', alt: 'Pink option' } },
+        { id: 'mock-colour-black', name: 'Black', price: { amount: 0, currency: CURRENCY }, image: { src: '/brand/logo-monogram.svg', alt: 'Black option' } },
+        { id: 'mock-colour-pink', name: 'Pink', price: { amount: 200, currency: CURRENCY }, image: { src: '/brand/logo-monogram.svg', alt: 'Pink option' } },
       ],
     }],
     featured: true,

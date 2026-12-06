@@ -1,7 +1,7 @@
 ---
 /**
  * The official LaNoir logo. Never retype or redraw it: always use this.
- * How the assets are built lives in ~/config/logo.ts, so they can be swapped for SVGs without touching a layout.
+ * Which files are used, and which window of each is shown, lives in ~/config/logo.ts.
  *
  * The supplied artwork is black, so on the site's dark surfaces it sits on a light plate (Warm White). The artwork
  * itself is untouched; only what surrounds it changes.
@@ -20,39 +20,44 @@ interface Props {
   width?: string;
   plate?: boolean;
   eager?: boolean;
-  /** `sizes` hint for the artwork; defaults to ~92% of the plate width. */
-  sizes?: string;
   class?: string;
 }
-const { variant = 'full', width = '16rem', plate = true, eager = false, sizes, class: className } = Astro.props;
+const { variant = 'full', width = '16rem', plate = true, eager = false, class: className } = Astro.props;
 const asset = logos[variant as LogoKind];
-const srcset = asset.variants.map((x) => `${x.url} ${x.w}w`).join(', ');
-const src = asset.variants[Math.min(2, asset.variants.length - 1)].url;
+const { x, y, w, h } = asset.crop;
+// The SVG is a square canvas; show only the artwork's window by sizing it up and shifting it (percent translate is of the image's own box).
+const art = [
+  `aspect-ratio:${w}/${h}`,
+  `--logo-img-w:${((asset.canvas / w) * 100).toFixed(3)}%`,
+  `--logo-img-x:${((-x / asset.canvas) * 100).toFixed(3)}%`,
+  `--logo-img-y:${((-y / asset.canvas) * 100).toFixed(3)}%`,
+].join(';');
 ---
 
 <span
   class:list={['logo', `logo--${variant}`, { 'logo--plate': plate }, className]}
   style={`--logo-w:${width}`}
 >
-  <img
-    class="logo__img"
-    {src}
-    {srcset}
-    sizes={sizes ?? `min(calc(${width} * 0.92), 100vw)`}
-    alt={asset.alt}
-    width={asset.width}
-    height={asset.height}
-    loading={eager ? 'eager' : 'lazy'}
-    fetchpriority={eager ? 'high' : 'auto'}
-    decoding="async"
-  />
+  <span class="logo__art" style={art}>
+    <img
+      class="logo__img"
+      src={asset.src}
+      alt={asset.alt}
+      width={asset.canvas}
+      height={asset.canvas}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : 'auto'}
+      decoding="async"
+    />
+  </span>
 </span>
 
 <style>
   .logo { display: block; width: var(--logo-w); max-width: 100%; box-sizing: border-box; line-height: 0; }
-  .logo__img { display: block; width: 100%; height: auto; }
+  .logo__art { position: relative; display: block; width: 100%; overflow: hidden; }
+  .logo__img { position: absolute; left: 0; top: 0; max-width: none; height: auto; width: var(--logo-img-w); transform: translate(var(--logo-img-x), var(--logo-img-y)); }
   /* The plate: Warm White around black artwork. Square-cornered like the site's buttons; the monogram gets a round seal. */
   .logo--plate { background: var(--warm-white); padding: 4%; }
   .logo--icon.logo--plate { border-radius: 50%; aspect-ratio: 1; display: grid; place-items: center; padding: 0; }
-  .logo--icon.logo--plate .logo__img { width: 70%; }
+  .logo--icon.logo--plate .logo__art { width: 70%; }
 </style>

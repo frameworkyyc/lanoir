@@ -9,8 +9,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "node --test \"tests/*.test.ts\"",
-    "fake-square": "node scripts/fake-square.ts",
-    "brand-images": "node scripts/brand-images.mjs"
+    "fake-square": "node scripts/fake-square.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.3.3",
