@@ -14,7 +14,7 @@ const { products } = Astro.props;
     </div>
     <a class="link-arrow" href="/shop">Shop all <span class="btn__arrow" aria-hidden="true">→</span></a>
   </div>
-  <ProductGrid products={products.slice(0, 24)} cols={4} />
+  <ProductGrid {products} cols={4} />
 </section>
 <style>
   .all { padding-block: var(--space-xl) 0; }

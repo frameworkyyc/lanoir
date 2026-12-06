@@ -109,7 +109,7 @@ const firstRequiredModifier = product.modifierGroups.find((group) =>
     <div class="qty" role="group" aria-label="Quantity">
       <button type="button" class="qty__btn" data-qty-dec aria-label="Decrease quantity" disabled>−</button>
       <span class="qty__val" data-qty aria-live="polite">1</span>
-      <button type="button" class="qty__btn" data-qty-inc aria-label="Increase quantity">+</button>
+      <button type="button" class="qty__btn" data-qty-inc aria-label="Increase quantity" disabled>+</button>
     </div>
     <button type="submit" class="btn atc__add" data-atc-button disabled={allSoldOut || product.optionGroups.length > 0 || !!firstRequiredModifier}>
       <span data-atc-label>{allSoldOut ? 'Sold out' : product.optionGroups.length ? `Select ${product.optionGroups[0].name.toLowerCase()}` : firstRequiredModifier ? `Select ${firstRequiredModifier.name.toLowerCase()}` : 'Add to cart'}</span>
@@ -186,6 +186,12 @@ const firstRequiredModifier = product.modifierGroups.find((group) =>
     const inc = form.querySelector<HTMLButtonElement>('[data-qty-inc]')!;
 
     const selected: Record<string, string> = {};
+    for (const group of data.groups) {
+      const inputs = form.querySelectorAll<HTMLInputElement>(`[data-group-name="${CSS.escape(group)}"]`);
+      if (inputs.length !== 1) continue;
+      inputs[0].checked = true;
+      selected[group] = inputs[0].value;
+    }
     const selectedModifiers = new Set<string>(data.modifierGroups.flatMap((group) => group.choices.filter((choice) => choice.selected).map((choice) => choice.id)));
     let qty = 1;
     let addedTimer: number | undefined;
@@ -240,7 +246,10 @@ const firstRequiredModifier = product.modifierGroups.find((group) =>
         const inCart = cart.lines().find((l) => l.variantId === v.id && JSON.stringify(l.modifierIds ?? []) === JSON.stringify(ids))?.quantity ?? 0;
         const room = Math.max(v.max - inCart, 0);
         if (room === 0) { btn.disabled = true; label.textContent = 'Max in cart'; note.textContent = `You have the most available (${v.max}) in your cart.`; qty = 1; }
-        else qty = Math.min(Math.max(qty, 1), room);
+        else {
+          qty = Math.min(Math.max(qty, 1), room);
+          if (v.max === 1) note.textContent = 'Only 1 available.';
+        }
         inc.disabled = qty >= room; dec.disabled = qty <= 1;
         qtyEl.textContent = String(qty);
         return;
@@ -268,7 +277,7 @@ const firstRequiredModifier = product.modifierGroups.find((group) =>
       cart.add(v.id, qty, modifierIds());
       window.clearTimeout(addedTimer);
       label.textContent = 'Added ✓';
-      addedTimer = window.setTimeout(() => { qty = 1; sync(); }, 1400);
+      addedTimer = window.setTimeout(() => { addedTimer = undefined; qty = 1; sync(); }, 1400);
       window.dispatchEvent(new CustomEvent('lanoir:open-cart'));
     });
 

@@ -97,7 +97,7 @@ export interface Product {
   featured?: boolean;
 }
 
-export type CollectionKind = 'signature' | 'exclusive' | 'category';
+export type CollectionKind = 'signature' | 'collection' | 'exclusive' | 'category';
 
 export interface Collection {
   slug: string;

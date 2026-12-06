@@ -277,7 +277,7 @@ export function mapCatalog(objects: SquareCatalogObject[], counts: InventoryCoun
       id: item.id,
       slug,
       name,
-      description: toPlainText(data.description_plaintext || data.description) || undefined,
+      description: toPlainText(data.description_plaintext) || toPlainText(data.description) || undefined,
       collections: [...new Set(collectionSlugs)],
       images,
       variants,

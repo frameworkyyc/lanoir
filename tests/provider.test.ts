@@ -28,7 +28,9 @@ describe('Square provider (against a Square-shaped fake)', () => {
   });
   it('filters by collection and featured flag; collections need no Square call', async () => {
     const { provider, calls } = make();
-    assert.equal((await provider.getCollections()).length, 6);
+    const collectionSlugs = (await provider.getCollections()).map((collection) => collection.slug);
+    assert.ok(collectionSlugs.includes('natures-alchemy'));
+    assert.ok(collectionSlugs.includes('frost-flare'));
     assert.equal(calls.length, 0);
     assert.deepEqual((await provider.getProducts({ featured: true })).map((p) => p.slug), ['pretty-poison-box-set']);
     assert.deepEqual((await provider.getProducts({ collection: 'mystic-minis' })).map((p) => p.name).sort(), ['Astrology Earrings', 'Mini Skull Charm']);

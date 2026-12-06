@@ -1,3 +1,6 @@
+import { collections } from './collections.ts';
+import { collectionUrl } from '../lib/routes.ts';
+
 /**
  * Site-wide configuration. Anything the client hasn't supplied is `null` or an
  * empty list with a TODO — components render nothing (or a neutral fallback)
@@ -49,6 +52,7 @@ export const primaryNav: NavItem[] = [
       { label: 'Pretty Poison', href: '/collections/pretty-poison', index: '01', note: 'Signature' },
       { label: 'After Dark', href: '/collections/after-dark', index: '02', note: 'Dark. Seductive. Powerful.' },
       { label: 'Mystic Minis', href: '/collections/mystic-minis', index: '03', note: 'Smaller treasures' },
+      ...collections.filter((c) => c.kind === 'collection').map((c) => ({ label: c.name, href: collectionUrl(c) })),
     ],
   },
   { label: 'Pride Exclusive', href: '/collections/pride-exclusive' },

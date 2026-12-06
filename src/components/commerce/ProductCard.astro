@@ -9,11 +9,10 @@ interface Props {
   ratio?: string;
   variant?: 'pretty-poison' | 'after-dark' | 'mystic-minis' | 'pride' | 'neutral';
   sizes?: string;
-  reveal?: boolean;
   /** First row of a listing: load eagerly (above the fold). */
   eager?: boolean;
 }
-const { product, ratio = '1/1', variant = 'neutral', sizes = '(min-width: 64rem) 25vw, 50vw', reveal = true, eager = false } = Astro.props;
+const { product, ratio = '1/1', variant = 'neutral', sizes = '(min-width: 64rem) 25vw, 50vw', eager = false } = Astro.props;
 const status = cardStatus(product);
 const [first, second] = product.images;
 // Placeholder motif follows the product's collection so the grid has character even before photography exists.
@@ -25,9 +24,9 @@ const motif = variant !== 'neutral' ? variant
 <article class="card">
   <a class="card__link" href={productUrl(product.slug)}>
     <div class="card__frame">
-      <Picture media={first} {ratio} variant={motif} {sizes} fit="contain" fallbackTitle={product.name} {eager} label={`${product.name} — product photo`} reveal={reveal} class="card__img" />
+      <Picture media={first} {ratio} variant={motif} {sizes} fallbackTitle={product.name} {eager} label={`${product.name} — product photo`} class="card__img" />
       {second && (
-        <Picture media={second} {ratio} variant={motif} {sizes} fit="contain" label={`${product.name} — detail photo`} class="card__img card__img--alt" />
+        <Picture media={second} {ratio} variant={motif} {sizes} label={`${product.name} — detail photo`} class="card__img card__img--alt" />
       )}
     </div>
     <h3 class="card__name">{product.name}</h3>
@@ -36,8 +35,9 @@ const motif = variant !== 'neutral' ? variant
 </article>
 
 <style>
-  .card__link { display: block; }
-  .card__frame { position: relative; overflow: hidden; }
+  .card, .card__link { height: 100%; }
+  .card__link { display: flex; flex-direction: column; }
+  .card__frame { flex: none; position: relative; overflow: hidden; }
   .card__frame :global(.media) { transition: transform var(--dur-slow) var(--ease-out); }
   .card__link:hover .card__frame :global(.media:not(.card__img--alt)),
   .card__link:focus-visible .card__frame :global(.media:not(.card__img--alt)) { transform: scale(1.04); }
@@ -45,6 +45,7 @@ const motif = variant !== 'neutral' ? variant
   .card__frame :global(.card__img--alt) {
     position: absolute; inset: 0;
     opacity: 0;
+    pointer-events: none;
     transition: opacity var(--dur-base) var(--ease-out);
   }
   @media (hover: hover) {
@@ -52,6 +53,8 @@ const motif = variant !== 'neutral' ? variant
   }
   .card__name {
     margin-top: var(--space-xs);
+    margin-bottom: auto;
+    overflow-wrap: anywhere;
     font-family: var(--font-body);
     font-size: var(--fs-small);
     font-weight: 500;
